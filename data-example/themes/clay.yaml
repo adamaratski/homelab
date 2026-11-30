@@ -1,0 +1,46 @@
+# Theme: Clay (default) — warm dark surfaces with a terracotta accent.
+#
+# Token groups:
+#   surfaces      bg (page), card (widget), inset (recessed areas), chip (pills, tags),
+#                 line / line2 / line3 (borders: regular, subtle, strong)
+#   text          tx (primary), tx2 (secondary), mu (muted labels)
+#   accent        accent (highlights, active items), onaccent (text on top of accent)
+#   data palette  d1..d4 (chart series and breakdown segments, in order)
+#   status        ok / warn / bad (indicators), okbg+oktx / warnbg+warntx / badbg+badtx
+#                 (badge background + text), okdim (dimmed "ok", e.g. idle bars)
+#
+# All 26 tokens are required. Colors are hex strings (#RRGGBB).
+name: Clay
+mode: dark
+tokens:
+  # surfaces
+  bg: "#1F1E1D"
+  card: "#262624"
+  inset: "#1B1A19"
+  line: "#3A3936"
+  line2: "#302F2C"
+  chip: "#30302E"
+  line3: "#4A4945"
+  # text
+  tx: "#FAF9F5"
+  tx2: "#C2C0B6"
+  mu: "#A3A096"
+  # accent
+  accent: "#D97757"
+  onaccent: "#1F1E1D"
+  # data palette
+  d1: "#8FB8A8"
+  d2: "#8EA3C7"
+  d3: "#D9A86C"
+  d4: "#B7A0C9"
+  # status
+  ok: "#8FB98A"
+  warn: "#D9A84E"
+  bad: "#E5677A"
+  okbg: "#2A3A2C"
+  oktx: "#BFE0BC"
+  warnbg: "#40351F"
+  warntx: "#EFD39A"
+  badbg: "#4A2A30"
+  badtx: "#F5C0C8"
+  okdim: "#47604A"

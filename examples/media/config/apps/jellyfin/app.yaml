@@ -1,0 +1,9 @@
+# No dedicated preset is needed for a plain "is it up?" check:
+# the `web` adapter only asks the address and records the response time. No key.
+adapter: web
+title: Jellyfin
+icon: play
+group: Media
+link: http://192.168.1.10:8096
+config:
+  url: http://192.168.1.10:8096

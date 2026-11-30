@@ -1,0 +1,9 @@
+# Immich: photo and video counts, storage. The API key must belong to an admin user.
+adapter: immich
+title: Immich
+icon: image
+group: Media
+link: http://192.168.1.10:2283
+config:
+  url: http://192.168.1.10:2283
+  apiKey: ${API_KEY}        # set in .env next to this file

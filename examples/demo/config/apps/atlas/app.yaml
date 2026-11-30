@@ -1,0 +1,8 @@
+# Invented data from the built-in `demo` adapter; no real service is contacted.
+adapter: demo
+title: Atlas server
+icon: cpu
+group: Infrastructure
+link: https://example.com
+config:
+  profile: server

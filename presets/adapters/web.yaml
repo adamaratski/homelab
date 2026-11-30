@@ -1,0 +1,24 @@
+# Generic adapter for any web application without a dedicated preset:
+# it only checks that the address answers, and records response time.
+adapter: web
+title: Web service
+icon: box
+config:
+  type: object
+  required: [url]
+  properties:
+    url: { type: string, format: uri }
+http:
+  baseUrl: "{{config.url}}"
+  timeout: 8s
+channels:
+  health:http:
+    title: Availability
+    description: "Checks that the address answers over HTTP and records the response time. Any answer below HTTP 500 counts as up, including a login page or a 404."
+    refresh: 30s
+    # A login wall or a 404 on the root still means the service is up.
+    anyStatus: true
+    request: { method: GET, path: / }
+    map:
+      status: ok
+      latencyMs: $latencyMs

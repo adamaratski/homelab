@@ -1,0 +1,342 @@
+# Preset written from the public API docs/source; not yet verified against a live server — run the contract check after connecting.
+#
+# Beszel hub adapter. The hub is a PocketBase app, so its REST API is PocketBase's.
+# Endpoints and fields confirmed against:
+#   - GET /api/health ({"status":200,"message":"API is healthy.","data":{...}})
+#     https://pocketbase.io/docs/api-health/
+#   - POST /api/collections/users/auth-with-password, body { identity, password },
+#     answer { token, record }; GET /api/collections/<name>/records with page,
+#     perPage, sort, filter, fields, expand; answer { page, perPage, totalItems,
+#     totalPages, items }     https://pocketbase.io/docs/api-records/
+#   - the token is sent as the raw header value, `Authorization: TOKEN` (no Bearer)
+#     https://pocketbase.io/docs/authentication/
+#   - `expand` adds item.expand.<relation> for relations the caller may view
+#     https://pocketbase.io/docs/working-with-relations/
+#   - Beszel uses the `users` collection for sign-in and the `systems` collection
+#     with a filter such as status = "up"     https://beszel.dev/guide/rest-api
+#   - collections (Beszel 0.20 snapshot): systems { name, status: up | down | paused |
+#     pending, host, port, info (json), users }; alerts { user, system, name, value,
+#     min, triggered }
+#     internal/migrations/0_collections_snapshot_0_20_0.go in github.com/henrygd/beszel
+#   - `info` keys: cpu = CPU %, mp = memory %, dp = disk %, u = uptime in seconds,
+#     v = agent version (also la, bb, dt, g, …)
+#     internal/entities/system/system.go (struct Info); the web UI formats `u` with
+#     secondsToUptimeString (internal/site/src/lib/utils.ts)
+#   - access rules: systems are listed only for users in the system's `users` field
+#     (or for every signed-in user when the hub runs with SHARE_ALL_SYSTEMS=true);
+#     alerts are listed only for the user who owns them
+#     internal/hub/collections.go
+#   - roles user / admin / readonly; a read-only user can view systems shared with it
+#     https://beszel.dev/guide/user-roles  https://beszel.dev/guide/user-accounts
+#
+# Account: create a dedicated user with the READ-ONLY role (Beszel → Users, which
+# opens the PocketBase `users` collection: e-mail, password, role = readonly). A
+# PocketBase superuser does not work here — it signs in through a different collection.
+# The system channels only see systems SHARED with that user: add the user to each
+# system's `users` field in the PocketBase `systems` collection, or start the hub
+# with SHARE_ALL_SYSTEMS=true. A system that is not shared is simply missing — the
+# counters then show 0 and the lists are empty, without any error.
+#
+# Notes:
+#   - Beszel warns that the shape of API data may change in minor releases.
+#   - PocketBase treats an expired token as "not signed in" and answers 200 with an
+#     empty list rather than 401, so the token is renewed every hour, well inside
+#     its lifetime.
+#   - list:systems returns at most 200 systems.
+#   - Per-system channels take the system NAME exactly as shown in Beszel. A name
+#     containing a single quote cannot be used (it would break the filter).
+#   - list:alerts shows only alerts that belong to the dashboard's own Beszel user
+#     and are currently triggered; alerts set up by other users are not visible.
+
+adapter: beszel
+title: Beszel
+icon: cpu
+
+config:
+  type: object
+  required: [url, username, password]
+  properties:
+    url:
+      type: string
+      format: uri
+      title: Beszel hub URL
+    username:
+      type: string
+      title: Beszel user e-mail
+    password:
+      type: string
+      title: Password
+      x-secret: true
+
+http:
+  baseUrl: "{{config.url}}"
+  login:
+    request:
+      method: POST
+      path: /api/collections/users/auth-with-password
+      body:
+        identity: "{{config.username}}"
+        password: "{{config.password}}"
+    token: $.token
+    ttl: 1h
+  headers:
+    Authorization: "{{auth.token}}"
+
+# Layout of the app page: hosts first (their load, then the list), alerts on the side.
+page:
+  summary: ["health:hub", "stat:systems-up", "stat:systems-down", "stat:systems-total"]
+  main: ["meters:systems", "list:systems"]
+  rail: ["list:alerts"]
+
+channels:
+  # PocketBase's built-in health route; needs no sign-in.
+  health:hub:
+    title: Hub
+    description: "Checks that the Beszel hub answers its built-in health route (no sign-in needed). If it fails, the hub is down or the address is wrong."
+    refresh: 30s
+    request:
+      method: GET
+      path: /api/health
+    map:
+      status: ok
+      message: $.message
+      latencyMs: $latencyMs
+
+  list:systems:
+    title: Systems
+    description: "Every system shared with the dashboard's Beszel user, with its current status (up, down, paused or pending). A system that is missing here is not shared with that user."
+    refresh: 30s
+    minRefresh: 10s
+    request:
+      method: GET
+      path: /api/collections/systems/records
+      query:
+        perPage: 200
+        sort: name
+        fields: id,name,host,status,updated
+    map:
+      items:
+        $each: "$.items[*]"
+        id: $.id
+        title: $.name
+        detail: $.host
+        value: $.status
+        status:
+          $path: $.status
+          $cases: { up: ok, down: bad }
+          $default: unknown
+        time: $.updated
+
+  # Every system with its CPU, memory and disk load in one request (drawn as rings).
+  meters:systems:
+    title: Systems load
+    description: "Current CPU, memory and disk usage of every system, in percent. A system that is down shows no readings."
+    refresh: 30s
+    minRefresh: 10s
+    request:
+      method: GET
+      path: /api/collections/systems/records
+      query:
+        perPage: 200
+        sort: name
+        fields: id,name,host,status,info
+    map:
+      items:
+        $each: "$.items[*]"
+        id: $.id
+        title: $.name
+        detail: $.host
+        status:
+          $path: $.status
+          $cases: { up: ok, down: bad }
+          $default: unknown
+        meters:
+          - { label: cpu, value: $.info.cpu, max: 100, unit: percent }
+          - { label: ram, value: $.info.mp, max: 100, unit: percent }
+          - { label: disk, value: $.info.dp, max: 100, unit: percent }
+
+  stat:systems-up:
+    title: Systems up
+    description: "Number of systems whose agent is currently reporting to the hub."
+    refresh: 30s
+    minRefresh: 10s
+    history: true
+    request:
+      method: GET
+      path: /api/collections/systems/records
+      query:
+        filter: status='up'
+        perPage: 1
+        fields: id
+    map:
+      value: $.totalItems
+      unit: count
+      label: Systems up
+
+  stat:systems-down:
+    title: Systems down
+    description: "Number of systems the hub cannot reach. Check that the machine is on and that its Beszel agent is running."
+    refresh: 30s
+    minRefresh: 10s
+    history: true
+    request:
+      method: GET
+      path: /api/collections/systems/records
+      query:
+        filter: status='down'
+        perPage: 1
+        fields: id
+    map:
+      value: $.totalItems
+      unit: count
+      label: Systems down
+
+  stat:systems-total:
+    title: Systems
+    description: "Number of systems shared with the dashboard's Beszel user, in any state. 0 usually means no system is shared with that user."
+    refresh: 1m
+    minRefresh: 10s
+    history: true
+    request:
+      method: GET
+      path: /api/collections/systems/records
+      query:
+        perPage: 1
+        fields: id
+    map:
+      value: $.totalItems
+      unit: count
+      label: Systems
+
+  # CPU load of one system, e.g. params: { system: nas }
+  stat:cpu:
+    title: CPU
+    description: "CPU usage of the chosen system in percent, as last reported by its agent. A value that stays high points to a runaway process or an undersized machine."
+    metric: cpu
+    refresh: 30s
+    minRefresh: 10s
+    history: true
+    params:
+      type: object
+      required: [system]
+      properties:
+        system:
+          type: string
+          title: System name
+    request:
+      method: GET
+      path: /api/collections/systems/records
+      query:
+        filter: "name='{{params.system}}'"
+        perPage: 1
+        fields: id,name,info
+    map:
+      value: "$.items[0].info.cpu"
+      unit: percent
+      label: "$.items[0].name"
+
+  gauge:memory:
+    title: Memory
+    description: "Share of RAM in use on the chosen system. If it stays near the limit, find the process using the most memory or add RAM."
+    metric: memory
+    refresh: 30s
+    minRefresh: 10s
+    history: true
+    params:
+      type: object
+      required: [system]
+      properties:
+        system:
+          type: string
+          title: System name
+    request:
+      method: GET
+      path: /api/collections/systems/records
+      query:
+        filter: "name='{{params.system}}'"
+        perPage: 1
+        fields: id,name,info
+    map:
+      value: "$.items[0].info.mp"
+      max: 100
+      unit: percent
+      warnAt: 80
+      badAt: 90
+
+  gauge:disk:
+    title: Disk
+    description: "Share of the main disk in use on the chosen system. Free up space or extend the disk before it fills up."
+    metric: disk
+    refresh: 1m
+    minRefresh: 10s
+    history: true
+    params:
+      type: object
+      required: [system]
+      properties:
+        system:
+          type: string
+          title: System name
+    request:
+      method: GET
+      path: /api/collections/systems/records
+      query:
+        filter: "name='{{params.system}}'"
+        perPage: 1
+        fields: id,name,info
+    map:
+      value: "$.items[0].info.dp"
+      max: 100
+      unit: percent
+      warnAt: 80
+      badAt: 90
+
+  stat:uptime:
+    title: Uptime
+    description: "Time since the chosen system last booted. A small value means it restarted recently."
+    metric: uptime
+    refresh: 5m
+    minRefresh: 1m
+    params:
+      type: object
+      required: [system]
+      properties:
+        system:
+          type: string
+          title: System name
+    request:
+      method: GET
+      path: /api/collections/systems/records
+      query:
+        filter: "name='{{params.system}}'"
+        perPage: 1
+        fields: id,name,info
+    map:
+      value: "$.items[0].info.u"
+      unit: s
+      label: "$.items[0].name"
+
+  # Triggered alerts of the signed-in user. `name` is the alert type
+  # (Status, CPU, Memory, Disk, Temperature, …).
+  list:alerts:
+    title: Triggered alerts
+    description: "Beszel alerts of the dashboard's own user that are triggered right now, with the affected system. Alerts set up by other users are not shown."
+    link: /settings/alert-history
+    refresh: 1m
+    minRefresh: 15s
+    request:
+      method: GET
+      path: /api/collections/alerts/records
+      query:
+        filter: triggered=true
+        expand: system
+        perPage: 100
+        sort: -updated
+    map:
+      items:
+        $each: "$.items[*]"
+        id: $.id
+        title: $.name
+        detail: $.expand.system.name
+        status: bad
+        time: $.updated

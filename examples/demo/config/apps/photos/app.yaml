@@ -1,0 +1,8 @@
+# Invented data from the built-in `demo` adapter; no real service is contacted.
+adapter: demo
+title: Photos
+icon: image
+group: Apps
+link: https://example.com
+config:
+  profile: media

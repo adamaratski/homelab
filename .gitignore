@@ -1,0 +1,21 @@
+node_modules
+dist
+*.log
+
+# Your own dashboard: config, themes, database. Never committed.
+/data
+/deploy/data
+
+# Secrets (API keys, passwords). Only the *.example files are committed.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editors, OS, local tooling
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+.claude

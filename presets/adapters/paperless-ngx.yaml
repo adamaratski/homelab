@@ -1,0 +1,196 @@
+# Preset written from the public API docs; not yet verified against a live server — run the contract check after connecting.
+#
+# Paperless-ngx adapter. Endpoints confirmed against:
+#   - Token auth header, paging shape (count/results)   https://docs.paperless-ngx.com/api/
+#     (read from docs/api.md in github.com/paperless-ngx/paperless-ngx, branch dev)
+#   - GET /api/statistics/  (StatisticsView: documents_total, documents_inbox,
+#     document_file_type_counts[].mime_type/.mime_type_count, tag_count,
+#     correspondent_count, document_type_count, character_count)
+#     src/documents/views.py + src/paperless/urls.py, branch dev — the endpoint is
+#     not listed on the docs page itself, only in the source / built-in schema
+#     (/api/schema/view/ on your instance).
+#   - GET /api/status/  (SystemStatusView: pngx_version, database.status OK|ERROR)
+#     same source files.
+#   - GET /api/document_types/  (name, document_count)  src/documents/serialisers.py
+#
+# `token` is created in Paperless → user menu (top right) → My Profile → API token
+# (circular-arrow button generates one).
+#
+# health:system needs a superuser / a user with system-status permission; every
+# other channel works with any authenticated user (counts respect that user's
+# document permissions).
+
+adapter: paperless-ngx
+title: Paperless-ngx
+icon: file
+
+config:
+  type: object
+  required: [url, token]
+  properties:
+    url:
+      type: string
+      format: uri
+    token:
+      type: string
+      x-secret: true
+
+http:
+  baseUrl: "{{config.url}}"
+  headers:
+    Authorization: "Token {{config.token}}"
+
+channels:
+  health:api:
+    title: API
+    description: "Checks that the Paperless-ngx API answers and accepts the token."
+    refresh: 30s
+    request:
+      method: GET
+      path: /api/statistics/
+    map:
+      status: ok
+      latencyMs: $latencyMs
+
+  # Admin only (HTTP 403 for ordinary users).
+  health:system:
+    title: System status
+    description: "Database status and version from the system status endpoint. It needs an admin token; an ordinary user gets HTTP 403 here."
+    refresh: 1m
+    minRefresh: 15s
+    request:
+      method: GET
+      path: /api/status/
+    map:
+      status:
+        $path: $.database.status
+        $cases: { OK: ok, ERROR: bad }
+        $default: unknown
+      message: $.database.error
+      latencyMs: $latencyMs
+      version: $.pngx_version
+
+  stat:documents:
+    title: Documents
+    description: "Total number of documents the token's user is allowed to see."
+    link: /documents
+    refresh: 5m
+    minRefresh: 30s
+    history: true
+    request:
+      method: GET
+      path: /api/statistics/
+    map:
+      value: $.documents_total
+      unit: count
+      label: Documents
+
+  # documents_inbox is null when no inbox tag is defined — reported as 0.
+  stat:inbox:
+    title: Inbox
+    description: "Documents that still carry an inbox tag and wait to be reviewed and filed. Shows 0 when no inbox tag is defined."
+    refresh: 2m
+    minRefresh: 30s
+    history: true
+    request:
+      method: GET
+      path: /api/statistics/
+    map:
+      value:
+        $path: $.documents_inbox
+        $default: 0
+      unit: count
+      label: Inbox
+
+  stat:characters:
+    title: Characters indexed
+    description: "Total number of characters of text content (OCR and extracted text) stored for all documents."
+    refresh: 5m
+    minRefresh: 30s
+    history: true
+    request:
+      method: GET
+      path: /api/statistics/
+    map:
+      value:
+        $path: $.character_count
+        $default: 0
+      unit: count
+      label: Characters
+
+  stat:tags:
+    title: Tags
+    description: "Number of tags defined in Paperless-ngx."
+    link: /tags
+    refresh: 5m
+    minRefresh: 30s
+    request:
+      method: GET
+      path: /api/statistics/
+    map:
+      value: $.tag_count
+      unit: count
+      label: Tags
+
+  stat:correspondents:
+    title: Correspondents
+    description: "Number of correspondents (senders and recipients of documents) defined in Paperless-ngx."
+    link: /correspondents
+    refresh: 5m
+    minRefresh: 30s
+    request:
+      method: GET
+      path: /api/statistics/
+    map:
+      value: $.correspondent_count
+      unit: count
+      label: Correspondents
+
+  stat:document-types:
+    title: Document types
+    description: "Number of document types defined in Paperless-ngx."
+    link: /documenttypes
+    refresh: 5m
+    minRefresh: 30s
+    request:
+      method: GET
+      path: /api/statistics/
+    map:
+      value: $.document_type_count
+      unit: count
+      label: Document types
+
+  breakdown:file-types:
+    title: Documents by file type
+    description: "Documents grouped by file type (MIME type), such as PDF or JPEG."
+    link: /documents
+    refresh: 5m
+    minRefresh: 30s
+    request:
+      method: GET
+      path: /api/statistics/
+    map:
+      unit: count
+      items:
+        $each: "$.document_file_type_counts[*]"
+        label: $.mime_type
+        value: $.mime_type_count
+
+  # First 100 document types only (one page).
+  breakdown:document-types:
+    title: Documents by type
+    description: "Number of documents per document type. Only the first 100 types are shown."
+    link: /documenttypes
+    refresh: 5m
+    minRefresh: 30s
+    request:
+      method: GET
+      path: /api/document_types/
+      query:
+        page_size: 100
+    map:
+      unit: count
+      items:
+        $each: "$.results[*]"
+        label: $.name
+        value: $.document_count

@@ -1,0 +1,7 @@
+# One folder per application: app.yaml (this file), an optional .env with its
+# secrets (referenced here as ${NAME}) and an optional adapter.yaml of its own.
+# `group` is the heading the app is listed under in the menu (default: Apps).
+adapter: docker
+title: Docker
+icon: box
+group: Infrastructure

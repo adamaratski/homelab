@@ -1,0 +1,113 @@
+# Verified against Kokoro-FastAPI 0.10 (remsky/Kokoro-FastAPI), the OpenAI-compatible
+# text-to-speech server. No key is needed. Endpoints used:
+#   - GET  /health            { status: "healthy" }
+#   - GET  /v1/audio/voices   { voices: [{ id, name, overall_grade? }] }
+#   - GET  /v1/models         { data: [{ id }] }
+#   - POST /v1/audio/speech   audio bytes; used as a real end-to-end probe of the model
+# The /debug/* endpoints (CPU, memory, GPU) are off by default in the server and are not used.
+
+adapter: kokoro
+title: Kokoro TTS
+icon: mic
+
+config:
+  type: object
+  required: [url]
+  properties:
+    url:
+      type: string
+      format: uri
+      title: Kokoro address (port 8880 by default)
+
+http:
+  baseUrl: "{{config.url}}"
+  timeout: 30s
+
+page:
+  summary: ["health:server", "stat:synthesis-time", "stat:voices", "stat:models"]
+  main:
+    - { channel: "stat:synthesis-time", type: chart, period: 24h, height: 260 }
+    - "list:voices"
+  rail: ["list:models"]
+
+channels:
+  health:server:
+    title: Server
+    description: "Checks that the Kokoro API answers its health endpoint."
+    refresh: 30s
+    request: { method: GET, path: /health }
+    map:
+      status:
+        $path: $.status
+        $cases: { healthy: ok }
+        $default: warn
+      message: $.status
+      latencyMs: $latencyMs
+
+  stat:synthesis-time:
+    title: Synthesis time
+    description: "How long the server takes to speak one short test word, measured end to end. This is the real check that the model is loaded and working: a rising value means the machine is busy or the model fell back to CPU."
+    metric: latency
+    link: /web
+    refresh: 10m
+    minRefresh: 1m
+    history: true
+    request:
+      method: POST
+      path: /v1/audio/speech
+      body: { model: kokoro, input: "Test.", voice: af_heart, response_format: mp3 }
+    map:
+      value: $latencyMs
+      unit: ms
+      label: Synthesis time
+
+  stat:voices:
+    title: Voices
+    description: "Number of voices installed on the server."
+    link: /web
+    refresh: 10m
+    minRefresh: 30s
+    history: false
+    request: { method: GET, path: /v1/audio/voices }
+    map:
+      value: { $count: "$.voices[*]" }
+      unit: count
+      label: Voices
+
+  stat:models:
+    title: Models
+    description: "Model names the API accepts, including the OpenAI-compatible aliases such as tts-1."
+    refresh: 10m
+    minRefresh: 30s
+    history: false
+    request: { method: GET, path: /v1/models }
+    map:
+      value: { $count: "$.data[*]" }
+      unit: count
+      label: Models
+
+  list:voices:
+    title: Voices
+    description: "Installed voices. The first letter is the language (a American, b British, j Japanese, z Chinese, e Spanish, f French, h Hindi, i Italian, p Portuguese), the second the gender. The grade is the quality rating published with the model."
+    link: /web
+    refresh: 10m
+    minRefresh: 30s
+    request: { method: GET, path: /v1/audio/voices }
+    map:
+      items:
+        $each: "$.voices[*]"
+        id: $.id
+        title: $.name
+        detail: $.overall_grade
+
+  list:models:
+    title: Models
+    refresh: 10m
+    minRefresh: 30s
+    request: { method: GET, path: /v1/models }
+    map:
+      items:
+        $each: "$.data[*]"
+        id: $.id
+        title: $.id
+        detail: $.owned_by

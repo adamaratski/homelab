@@ -1,0 +1,71 @@
+# Dashboard for the custom-adapter example.
+# Field reference: see the header of data-example/config/workspaces/home.yaml.
+
+id: custom
+title: Custom adapter
+icon: chart
+columns: 4            # grid width; every widget's x + w must stay within it
+
+widgets:
+  # `source` is "<app id>.<channel>". The channel kind (the part before the colon)
+  # must suit the widget type: a health widget needs a health: channel, a stat
+  # widget a stat: channel, and a chart accepts stat:, gauge: or timeseries:.
+
+  # ── Row 0: current values ──
+  - id: weather-api
+    type: health
+    title: Open-Meteo
+    source: weather.health:api
+    layout: { x: 0, y: 0, w: 1, h: 1 }
+
+  - id: weather-temperature
+    type: stat
+    title: Temperature
+    source: weather.stat:temperature
+    layout: { x: 1, y: 0, w: 1, h: 1 }
+
+  - id: weather-humidity
+    type: stat
+    title: Humidity
+    source: weather.stat:humidity
+    layout: { x: 2, y: 0, w: 1, h: 1 }
+
+  # `thresholds` colour the value: here a warning from 40 km/h, red from 70 km/h.
+  - id: weather-wind
+    type: stat
+    title: Wind
+    source: weather.stat:wind
+    thresholds: [{ gte: 40, level: warn }, { gte: 70, level: bad }]
+    layout: { x: 3, y: 0, w: 1, h: 1 }
+
+  # ── Rows 1-4: history ──
+  # A chart over a stat channel draws the readings the dashboard has stored for it.
+  # That only works because the channels are declared with `history: true` in
+  # adapter.yaml. The chart fills up as readings arrive (one every 15 minutes).
+  - id: weather-temperature-chart
+    type: chart
+    title: Temperature · 48h
+    source: weather.stat:temperature
+    period: 48h
+    layout: { x: 0, y: 1, w: 2, h: 2 }
+
+  - id: weather-humidity-chart
+    type: chart
+    title: Humidity · 48h
+    source: weather.stat:humidity
+    period: 48h
+    layout: { x: 2, y: 1, w: 2, h: 2 }
+
+  - id: weather-wind-chart
+    type: chart
+    title: Wind · 7 days
+    source: weather.stat:wind
+    period: 7d
+    layout: { x: 0, y: 3, w: 2, h: 2 }
+
+  # ── The `web` preset: one channel, health:http ──
+  - id: github-status
+    type: health
+    title: GitHub status page
+    source: github.health:http
+    layout: { x: 2, y: 3, w: 2, h: 1 }

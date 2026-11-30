@@ -1,0 +1,132 @@
+# Preset written from the public API docs; not yet verified against a live server — run the contract check after connecting.
+#
+# CouchDB adapter (e.g. the database behind Obsidian Self-hosted LiveSync).
+# Endpoints confirmed against:
+#   - GET /_up  ({"status":"ok"}; 404 in maintenance mode)
+#     https://docs.couchdb.org/en/stable/api/server/common.html
+#   - GET /{db} (doc_count, doc_del_count, sizes.file, sizes.active, sizes.external)
+#     https://docs.couchdb.org/en/stable/api/database/common.html
+#
+# `username` / `password` are a CouchDB user that can read `database` (for
+# LiveSync: the same credentials and database name entered in the plugin's
+# remote-database settings; users are managed in Fauxton → Users / _users).
+# `database` is the database name, e.g. obsidian.
+
+adapter: couchdb
+title: CouchDB
+icon: sync
+
+config:
+  type: object
+  required: [url, username, password, database]
+  properties:
+    url:
+      type: string
+      format: uri
+    username:
+      type: string
+    password:
+      type: string
+      x-secret: true
+    database:
+      type: string
+
+http:
+  baseUrl: "{{config.url}}"
+  headers:
+    Authorization: "Basic {{auth.basic}}"
+
+channels:
+  health:server:
+    title: Server
+    description: "Checks CouchDB's /_up endpoint, which answers ok when the node is ready for requests. It fails when the server is down or in maintenance mode."
+    refresh: 30s
+    request:
+      method: GET
+      path: /_up
+    map:
+      status:
+        $path: $.status
+        $cases: { ok: ok }
+        $default: warn
+      message: $.status
+      latencyMs: $latencyMs
+
+  # Bad when the database is missing or the credentials cannot read it.
+  health:database:
+    title: Database
+    description: "Checks that the configured database exists and that the configured user can read it. If it fails while the server is up, check the database name and the credentials."
+    link: /_utils/
+    refresh: 1m
+    minRefresh: 15s
+    request:
+      method: GET
+      path: "/{{config.database}}"
+    map:
+      status: ok
+      message: $.db_name
+      latencyMs: $latencyMs
+
+  stat:documents:
+    title: Documents
+    description: "Number of live documents in the database. With Obsidian LiveSync it grows with notes and their chunks; a sudden drop means data was deleted."
+    link: /_utils/
+    refresh: 2m
+    minRefresh: 30s
+    history: true
+    request:
+      method: GET
+      path: "/{{config.database}}"
+    map:
+      value: $.doc_count
+      unit: count
+      label: Documents
+
+  stat:deleted-documents:
+    title: Deleted documents
+    description: "Number of deleted documents (tombstones) that CouchDB still keeps for replication. A large number is normal after clean-ups and only costs disk space."
+    link: /_utils/
+    refresh: 5m
+    minRefresh: 30s
+    history: true
+    request:
+      method: GET
+      path: "/{{config.database}}"
+    map:
+      value: $.doc_del_count
+      unit: count
+      label: Deleted documents
+
+  # Size of the database file on disk (view indexes not included).
+  stat:disk-size:
+    title: Disk size
+    description: "Size of the database file on disk, view indexes not included. If it is much larger than the active data size, run compaction to reclaim the space."
+    link: /_utils/
+    metric: storage
+    refresh: 5m
+    minRefresh: 30s
+    history: true
+    request:
+      method: GET
+      path: "/{{config.database}}"
+    map:
+      value: $.sizes.file
+      unit: bytes
+      label: Disk size
+
+  # Live data inside the file; the gap to disk size is reclaimable by compaction.
+  stat:active-size:
+    title: Active data size
+    description: "Size of the live data inside the database file. The gap to the disk size is space that compaction can reclaim."
+    link: /_utils/
+    metric: storage
+    refresh: 5m
+    minRefresh: 30s
+    history: true
+    request:
+      method: GET
+      path: "/{{config.database}}"
+    map:
+      value: $.sizes.active
+      unit: bytes
+      label: Active data

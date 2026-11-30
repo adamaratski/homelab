@@ -1,0 +1,195 @@
+# Nginx Proxy Manager adapter.
+#
+# Confirmed against the schema a running instance serves at /api/schema (v2.16):
+#   - GET  /api/               health: { status: "OK", setup, version }
+#   - POST /api/tokens         body { identity, secret } -> { token, expires }
+#   - GET  /api/reports/hosts  { proxy, redirection, stream, dead }
+#   - GET  /api/nginx/proxy-hosts, /api/nginx/certificates exist
+# Field names inside proxy-host and certificate objects (domain_names, forward_host,
+# forward_port, meta.nginx_online, nice_name, provider, expires_on) come from the
+# project's source, not from the served schema — run the contract check after connecting.
+#
+# Sign-in uses an ordinary NPM account (e-mail + password). An account with
+# two-factor authentication cannot sign in this way: use a separate account
+# without 2FA, with view-only permissions.
+#
+# `url` is the admin UI address (port 81 by default), not a proxied site.
+
+adapter: nginx-proxy-manager
+title: Nginx Proxy Manager
+icon: shield
+
+config:
+  type: object
+  required: [url, email, password]
+  properties:
+    url:
+      type: string
+      format: uri
+      title: Admin UI address
+    email:
+      type: string
+      title: Account e-mail
+    password:
+      type: string
+      title: Account password
+      x-secret: true
+
+http:
+  baseUrl: "{{config.url}}"
+  login:
+    request:
+      method: POST
+      path: /api/tokens
+      body: { identity: "{{config.email}}", secret: "{{config.password}}" }
+    token: $.token
+    ttl: 6h
+  headers:
+    Authorization: "Bearer {{auth.token}}"
+
+# Layout of the app page: what matters first in the strip, the host list as the main column.
+page:
+  summary: ["health:api", "stat:proxy-hosts", "stat:certificates", "stat:redirection-hosts", "stat:streams", "stat:dead-hosts"]
+  main: ["list:proxy-hosts"]
+  rail: ["list:certificates", "breakdown:hosts"]
+
+channels:
+  health:api:
+    title: API
+    description: "Checks that the Nginx Proxy Manager API answers and reports status OK."
+    refresh: 30s
+    request:
+      method: GET
+      path: /api/
+    map:
+      status:
+        $path: $.status
+        $cases: { OK: ok }
+        $default: warn
+      latencyMs: $latencyMs
+
+  stat:proxy-hosts:
+    title: Proxy hosts
+    description: "Number of proxy hosts configured: domains that are forwarded to a backend service."
+    link: /nginx/proxy
+    refresh: 1m
+    minRefresh: 15s
+    history: true
+    request: { method: GET, path: /api/reports/hosts }
+    map: { value: $.proxy, unit: count }
+
+  stat:redirection-hosts:
+    title: Redirection hosts
+    description: "Number of redirection hosts: domains that redirect visitors to another address."
+    link: /nginx/redirection
+    refresh: 1m
+    minRefresh: 15s
+    request: { method: GET, path: /api/reports/hosts }
+    map: { value: $.redirection, unit: count }
+
+  stat:streams:
+    title: Streams
+    description: "Number of streams configured: TCP or UDP ports forwarded to a backend."
+    link: /nginx/stream
+    refresh: 1m
+    minRefresh: 15s
+    request: { method: GET, path: /api/reports/hosts }
+    map: { value: $.stream, unit: count }
+
+  stat:dead-hosts:
+    title: 404 hosts
+    description: "Number of 404 hosts: domains that are set up to answer with a 404 page on purpose."
+    link: /nginx/404
+    refresh: 1m
+    minRefresh: 15s
+    request: { method: GET, path: /api/reports/hosts }
+    map: { value: $.dead, unit: count }
+
+  breakdown:hosts:
+    title: Hosts by type
+    description: "Configured hosts split by type: proxy, redirection, stream and 404."
+    refresh: 1m
+    minRefresh: 15s
+    request: { method: GET, path: /api/reports/hosts }
+    map:
+      unit: count
+      items:
+        - { label: Proxy, value: $.proxy }
+        - { label: Redirection, value: $.redirection }
+        - { label: Stream, value: $.stream }
+        - { label: "404", value: $.dead }
+
+  list:proxy-hosts:
+    title: Proxy hosts
+    description: "Each proxy host with its first domain, the backend host and port, and whether its nginx configuration is online. Open a host marked bad in Nginx Proxy Manager to see the configuration error."
+    link: /nginx/proxy
+    refresh: 1m
+    minRefresh: 15s
+    request: { method: GET, path: /api/nginx/proxy-hosts }
+    map:
+      items:
+        $each: "$[*]"
+        id: { $path: $.id, $string: true }
+        title: "$.domain_names[0]"
+        detail: { $join: [$.forward_scheme, "://", $.forward_host, ":", $.forward_port] }
+        status:
+          $path: $.meta.nginx_online
+          $cases: { "true": ok, "false": bad }
+          $default: unknown
+
+  stat:certificates:
+    title: Certificates
+    description: "Number of SSL certificates stored in Nginx Proxy Manager, both Let's Encrypt and custom ones."
+    link: /certificates
+    refresh: 5m
+    minRefresh: 1m
+    request: { method: GET, path: /api/nginx/certificates }
+    map: { value: { $count: "$[*]" }, unit: count }
+
+  list:certificates:
+    title: Certificates
+    description: "Each certificate with its provider and expiry date. Renew any that is close to expiring; Let's Encrypt certificates normally renew on their own."
+    link: /certificates
+    refresh: 5m
+    minRefresh: 1m
+    request: { method: GET, path: /api/nginx/certificates }
+    map:
+      items:
+        $each: "$[*]"
+        id: { $path: $.id, $string: true }
+        title: $.nice_name
+        detail: $.provider
+        expires: $.expires_on
+
+# Confirmed in the instance's /api/schema: POST /nginx/proxy-hosts/{hostID}/enable | disable
+# and POST /nginx/certificates/{certID}/renew.
+actions:
+  enable-host:
+    title: { en: Enable, ru: Включить }
+    role: admin
+    confirm: false
+    params: { type: object, required: [host], properties: { host: { type: string, title: Proxy host id } } }
+    item: { channel: "list:proxy-hosts", param: host, field: id }
+    steps:
+      - request: { method: POST, path: "/api/nginx/proxy-hosts/{{params.host}}/enable" }
+    invalidates: ["list:proxy-hosts"]
+
+  disable-host:
+    title: { en: Disable, ru: Отключить }
+    role: admin
+    confirm: true
+    params: { type: object, required: [host], properties: { host: { type: string, title: Proxy host id } } }
+    item: { channel: "list:proxy-hosts", param: host, field: id }
+    steps:
+      - request: { method: POST, path: "/api/nginx/proxy-hosts/{{params.host}}/disable" }
+    invalidates: ["list:proxy-hosts"]
+
+  renew-certificate:
+    title: { en: Renew, ru: Продлить }
+    role: admin
+    confirm: true
+    params: { type: object, required: [certificate], properties: { certificate: { type: string, title: Certificate id } } }
+    item: { channel: "list:certificates", param: certificate, field: id }
+    steps:
+      - request: { method: POST, path: "/api/nginx/certificates/{{params.certificate}}/renew" }
+    invalidates: ["list:certificates"]

@@ -1,0 +1,28 @@
+# Global dashboard settings.
+
+# Theme used until the visitor picks another one (file name from data/themes, without .yaml).
+defaultTheme: clay
+
+# Interface language: en or ru.
+language: en
+
+refresh:
+  # How often a channel is polled when neither the widget nor the adapter says otherwise.
+  default: 30s
+
+# How long history is kept for channels with `history: true`.
+history:
+  rawHours: 48          # raw samples
+  fiveMinuteDays: 30    # 5-minute averages
+  hourlyDays: 365       # hourly averages
+
+actions:
+  # Actions (toggle a light, restart a container, ...) stay OFF until user accounts
+  # and roles exist: without them anyone on your network who can open the dashboard
+  # could trigger them. Enable only if you fully trust everyone on the network.
+  enabled: false
+
+# Lets the web UI change keys, adapters and connection settings (Configure button on an app page).
+# Off by default: there are no user accounts yet, so anyone who can open the dashboard could use it.
+editing:
+  enabled: false

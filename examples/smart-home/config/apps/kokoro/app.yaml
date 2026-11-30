@@ -1,0 +1,8 @@
+# Kokoro TTS (Kokoro-FastAPI), e.g. the voice of your assistant. No key.
+adapter: kokoro
+title: Kokoro TTS
+icon: mic
+group: Smart home
+link: http://192.168.1.10:8880
+config:
+  url: http://192.168.1.10:8880

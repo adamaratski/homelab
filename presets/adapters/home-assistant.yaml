@@ -1,0 +1,499 @@
+# Preset written from the public API docs/source; not yet verified against a live server — run the contract check after connecting.
+#
+# Home Assistant adapter (REST API). Endpoints confirmed against:
+#   - Bearer header, GET /api/ ({"message":"API running."}), GET /api/config
+#     (version, state, …), GET /api/states/<entity_id> (state, attributes),
+#     POST /api/template (body {"template": "..."}, admin only, answers plain text),
+#     POST /api/services/<domain>/<service> (body = action data, e.g. entity_id)
+#     https://developers.home-assistant.io/docs/api/rest/
+#     (now served from https://contributors.home-assistant.io/core/internals/rest-api/)
+#   - /api/template renders with parse_result=False (raw text, 400 on a template error)
+#     homeassistant/components/api/__init__.py in github.com/home-assistant/core
+#   - states / states.<domain>, state object properties (entity_id, domain, name,
+#     state, attributes), `states | selectattr('state','eq',…) | list | count`
+#     https://www.home-assistant.io/docs/templating/states/
+#   - filters selectattr, map, sort, groupby, count, namespace(), state_attr, to_json
+#     https://www.home-assistant.io/template-functions/
+#     https://www.home-assistant.io/template-functions/to_json/
+#     https://www.home-assistant.io/template-functions/groupby/
+#   - update entities: state on = update available; attributes installed_version,
+#     latest_version   https://www.home-assistant.io/integrations/update/
+#   - homeassistant.turn_on / turn_off / toggle
+#     https://www.home-assistant.io/integrations/homeassistant/
+#   - automation.trigger   https://www.home-assistant.io/docs/automation/services/
+#
+# `token` is a long-lived access token: Home Assistant → your profile (bottom left) →
+# Security → Long-lived access tokens → Create token. The token must belong to an
+# ADMINISTRATOR account: every channel built on POST /api/template is admin-only
+# (health:api, health:core, stat:entity and the actions work for any user).
+#
+# How the template channels work: the template prints either a bare number or a
+# JSON array (`| to_json`); the dashboard parses the plain-text answer as JSON.
+# Home Assistant's `{{ … }}` always contains a filter or an operator here, so the
+# dashboard's own {{config.x}} / {{params.x}} placeholders never collide with it.
+#
+# Notes:
+#   - "Automations enabled" counts automation entities whose state is `on`.
+#   - gauge:entity needs the scale's maximum from the widget (params.max); it fails
+#     (HTTP 400) while the entity is unavailable or not numeric instead of showing 0.
+#   - Entity ids and `max` are inserted into the template text as written in the
+#     widget; use plain entity ids only.
+
+adapter: home-assistant
+title: Home Assistant
+icon: home
+
+config:
+  type: object
+  required: [url, token]
+  properties:
+    url:
+      type: string
+      format: uri
+      title: Home Assistant URL
+    token:
+      type: string
+      title: Long-lived access token
+      x-secret: true
+
+http:
+  baseUrl: "{{config.url}}"
+  headers:
+    Authorization: "Bearer {{config.token}}"
+
+channels:
+  health:api:
+    title: API
+    description: "Checks that the Home Assistant REST API answers and accepts the access token."
+    refresh: 30s
+    request:
+      method: GET
+      path: /api/
+    map:
+      status:
+        $path: $.message
+        $cases: { "API running.": ok }
+        $default: bad
+      latencyMs: $latencyMs
+
+  # Core state and version. `state` is RUNNING once start-up has finished.
+  health:core:
+    title: Core
+    description: "State and version of Home Assistant Core. Anything other than RUNNING means it is still starting up or is shutting down."
+    refresh: 1m
+    minRefresh: 15s
+    request:
+      method: GET
+      path: /api/config
+    map:
+      status:
+        $path: $.state
+        $cases: { RUNNING: ok }
+        $default: warn
+      message: $.state
+      latencyMs: $latencyMs
+      version: $.version
+
+  # Numeric state of any entity, e.g. params: { entity: sensor.living_room_temperature }
+  stat:entity:
+    title: Entity state
+    description: "Current numeric state of the entity chosen in the widget. It fails when the entity does not exist or its state is not a number."
+    refresh: 30s
+    minRefresh: 5s
+    history: true
+    params:
+      type: object
+      required: [entity]
+      properties:
+        entity:
+          type: string
+          title: Entity id
+    request:
+      method: GET
+      path: "/api/states/{{params.entity}}"
+    map:
+      value:
+        $path: $.state
+        $number: true
+      unit: $.attributes.unit_of_measurement
+      label: $.attributes.friendly_name
+
+  # Numeric state of an entity on a fixed scale,
+  # e.g. params: { entity: sensor.phone_battery_level, max: 100 }
+  gauge:entity:
+    title: Entity gauge
+    description: "Numeric state of the chosen entity on a fixed scale; the maximum comes from the widget. It fails while the entity is unavailable or not numeric."
+    refresh: 30s
+    minRefresh: 5s
+    history: true
+    params:
+      type: object
+      required: [entity, max]
+      properties:
+        entity:
+          type: string
+          title: Entity id
+        max:
+          type: number
+          title: Maximum of the scale
+    request:
+      method: POST
+      path: /api/template
+      body:
+        template: >-
+          {{ {'value': states('{{params.entity}}') | float,
+          'max': {{params.max}},
+          'unit': state_attr('{{params.entity}}', 'unit_of_measurement')} | to_json }}
+    map:
+      value: $.value
+      max: $.max
+      unit: $.unit
+
+  stat:lights-on:
+    title: Lights on
+    description: "Number of light entities that are currently on."
+    refresh: 30s
+    minRefresh: 10s
+    history: true
+    request:
+      method: POST
+      path: /api/template
+      body:
+        template: "{{ states.light | selectattr('state', 'eq', 'on') | list | count }}"
+    map:
+      value: { $path: $, $number: true }
+      unit: count
+      label: Lights on
+
+  stat:switches-on:
+    title: Switches on
+    description: "Number of switch entities that are currently on."
+    refresh: 30s
+    minRefresh: 10s
+    history: true
+    request:
+      method: POST
+      path: /api/template
+      body:
+        template: "{{ states.switch | selectattr('state', 'eq', 'on') | list | count }}"
+    map:
+      value: { $path: $, $number: true }
+      unit: count
+      label: Switches on
+
+  stat:unavailable:
+    title: Unavailable entities
+    description: "Entities whose state is unavailable or unknown. A few are normal (devices that are switched off); a jump usually means an integration or a hub lost its connection."
+    link: /config/entities
+    refresh: 1m
+    minRefresh: 15s
+    history: true
+    request:
+      method: POST
+      path: /api/template
+      body:
+        template: "{{ states | selectattr('state', 'in', ['unavailable', 'unknown']) | list | count }}"
+    map:
+      value: { $path: $, $number: true }
+      unit: count
+      label: Unavailable or unknown
+
+  stat:persons-home:
+    title: Persons home
+    description: "Number of person entities whose state is home."
+    link: /config/person
+    refresh: 30s
+    minRefresh: 10s
+    history: true
+    request:
+      method: POST
+      path: /api/template
+      body:
+        template: "{{ states.person | selectattr('state', 'eq', 'home') | list | count }}"
+    map:
+      value: { $path: $, $number: true }
+      unit: count
+      label: Persons home
+
+  stat:pending-updates:
+    title: Pending updates
+    description: "Update entities that report a newer version: Home Assistant itself, add-ons, integrations and device firmware. Install them from the Updates page in Home Assistant's settings."
+    link: /config/updates
+    metric: updates
+    refresh: 5m
+    minRefresh: 1m
+    history: true
+    request:
+      method: POST
+      path: /api/template
+      body:
+        template: "{{ states.update | selectattr('state', 'eq', 'on') | list | count }}"
+    map:
+      value: { $path: $, $number: true }
+      unit: count
+      label: Pending updates
+
+  stat:automations-enabled:
+    title: Automations enabled
+    description: "Number of automations that are switched on. Disabled automations are not counted."
+    link: /config/automation
+    refresh: 5m
+    minRefresh: 1m
+    request:
+      method: POST
+      path: /api/template
+      body:
+        template: "{{ states.automation | selectattr('state', 'eq', 'on') | list | count }}"
+    map:
+      value: { $path: $, $number: true }
+      unit: count
+      label: Automations enabled
+
+  stat:entities:
+    title: Entities
+    description: "Total number of entities that have a state in Home Assistant."
+    link: /config/entities
+    refresh: 5m
+    minRefresh: 1m
+    history: true
+    request:
+      method: POST
+      path: /api/template
+      body:
+        template: "{{ states | count }}"
+    map:
+      value: { $path: $, $number: true }
+      unit: count
+      label: Entities
+
+  list:lights-on:
+    title: Lights on
+    description: "The lights that are currently on, by name and entity id."
+    refresh: 30s
+    minRefresh: 10s
+    request:
+      method: POST
+      path: /api/template
+      body:
+        template: >-
+          {% set ns = namespace(items=[]) %}
+          {% for s in states.light | selectattr('state', 'eq', 'on') %}
+          {% set ns.items = ns.items + [{'id': s.entity_id, 'name': s.name}] %}
+          {% endfor %}
+          {{ ns.items | to_json }}
+    map:
+      items:
+        $each: "$[*]"
+        id: $.id
+        title: $.name
+        detail: $.id
+        status: ok
+
+  # Entities whose state is unavailable or unknown (first 30).
+  list:unavailable:
+    title: Unavailable entities
+    description: "The first 30 entities whose state is unavailable or unknown. Check the device or integration behind each one, or remove entities that no longer exist."
+    link: /config/entities
+    refresh: 1m
+    minRefresh: 15s
+    request:
+      method: POST
+      path: /api/template
+      body:
+        template: >-
+          {% set ns = namespace(items=[]) %}
+          {% for s in (states | selectattr('state', 'in', ['unavailable', 'unknown']) | list)[:30] %}
+          {% set ns.items = ns.items + [{'id': s.entity_id, 'name': s.name, 'state': s.state}] %}
+          {% endfor %}
+          {{ ns.items | to_json }}
+    map:
+      items:
+        $each: "$[*]"
+        id: $.id
+        title: $.name
+        detail: $.id
+        value: $.state
+        status:
+          $path: $.state
+          $cases: { unavailable: bad }
+          $default: unknown
+
+  list:persons:
+    title: Persons
+    description: "Every person entity with its current location state: home, not_home or the name of a zone."
+    link: /config/person
+    refresh: 30s
+    minRefresh: 10s
+    request:
+      method: POST
+      path: /api/template
+      body:
+        template: >-
+          {% set ns = namespace(items=[]) %}
+          {% for s in states.person %}
+          {% set ns.items = ns.items + [{'id': s.entity_id, 'name': s.name, 'state': s.state}] %}
+          {% endfor %}
+          {{ ns.items | to_json }}
+    map:
+      items:
+        $each: "$[*]"
+        id: $.id
+        title: $.name
+        value: $.state
+        status:
+          $path: $.state
+          $cases: { home: ok }
+          $default: unknown
+
+  list:pending-updates:
+    title: Pending updates
+    description: "Available updates, each with the installed and the latest version."
+    link: /config/updates
+    refresh: 5m
+    minRefresh: 1m
+    request:
+      method: POST
+      path: /api/template
+      body:
+        template: >-
+          {% set ns = namespace(items=[]) %}
+          {% for s in states.update | selectattr('state', 'eq', 'on') %}
+          {% set ns.items = ns.items + [{'id': s.entity_id, 'name': s.name,
+          'installed': state_attr(s.entity_id, 'installed_version') | default('', true) | string,
+          'latest': state_attr(s.entity_id, 'latest_version') | default('', true) | string}] %}
+          {% endfor %}
+          {{ ns.items | to_json }}
+    map:
+      items:
+        $each: "$[*]"
+        id: $.id
+        title: $.name
+        detail: $.installed
+        value: $.latest
+        status: warn
+
+  # The 12 domains with the most entities.
+  breakdown:domains:
+    title: Entities by domain
+    description: "The 12 entity domains (sensor, light, switch and so on) that have the most entities."
+    link: /config/entities
+    refresh: 5m
+    minRefresh: 1m
+    request:
+      method: POST
+      path: /api/template
+      body:
+        template: >-
+          {% set ns = namespace(items=[]) %}
+          {% for domain, entities in states | groupby('domain') %}
+          {% set ns.items = ns.items + [{'label': domain, 'value': entities | count}] %}
+          {% endfor %}
+          {{ (ns.items | sort(attribute='value', reverse=true))[:12] | to_json }}
+    map:
+      unit: count
+      items:
+        $each: "$[*]"
+        label: $.label
+        value: $.value
+
+actions:
+  toggle:
+    title:
+      en: Toggle
+      ru: Переключить
+    role: user
+    confirm: false
+    params:
+      type: object
+      required: [entity]
+      properties:
+        entity:
+          type: string
+          title: Entity id
+    steps:
+      - request:
+          method: POST
+          path: /api/services/homeassistant/toggle
+          body:
+            entity_id: "{{params.entity}}"
+    invalidates: ["stat:entity", "stat:lights-on", "stat:switches-on", "list:lights-on"]
+
+  turn-on:
+    title:
+      en: Turn on
+      ru: Включить
+    role: user
+    confirm: false
+    params:
+      type: object
+      required: [entity]
+      properties:
+        entity:
+          type: string
+          title: Entity id
+    steps:
+      - request:
+          method: POST
+          path: /api/services/homeassistant/turn_on
+          body:
+            entity_id: "{{params.entity}}"
+    invalidates: ["stat:entity", "stat:lights-on", "stat:switches-on", "list:lights-on"]
+
+  turn-off:
+    title:
+      en: Turn off
+      ru: Выключить
+    role: user
+    confirm: false
+    params:
+      type: object
+      required: [entity]
+      properties:
+        entity:
+          type: string
+          title: Entity id
+    steps:
+      - request:
+          method: POST
+          path: /api/services/homeassistant/turn_off
+          body:
+            entity_id: "{{params.entity}}"
+    invalidates: ["stat:entity", "stat:lights-on", "stat:switches-on", "list:lights-on"]
+
+  scene:
+    title:
+      en: Activate scene
+      ru: Включить сцену
+    params:
+      type: object
+      required: [scene]
+      properties:
+        scene:
+          type: string
+          title: Scene entity id
+    steps:
+      - request:
+          method: POST
+          path: /api/services/scene/turn_on
+          body:
+            entity_id: "{{params.scene}}"
+
+  # Runs the automation's actions now; Home Assistant skips its conditions by default.
+  automation-trigger:
+    title:
+      en: Run automation
+      ru: Запустить автоматизацию
+    confirm: true
+    params:
+      type: object
+      required: [automation]
+      properties:
+        automation:
+          type: string
+          title: Automation entity id
+    steps:
+      - request:
+          method: POST
+          path: /api/services/automation/trigger
+          body:
+            entity_id: "{{params.automation}}"

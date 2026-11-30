@@ -1,0 +1,12 @@
+# Beszel hub: host load (CPU, memory, disk) and alerts.
+# Use a dedicated Beszel user with the read-only role, and share your systems with it
+# (see the notes at the top of presets/adapters/beszel.yaml).
+adapter: beszel
+title: Beszel
+icon: cpu
+group: Hosts
+link: http://192.168.1.10:8090
+config:
+  url: http://192.168.1.10:8090
+  username: admin@example.com   # e-mail of the Beszel user
+  password: ${PASSWORD}         # set in .env next to this file

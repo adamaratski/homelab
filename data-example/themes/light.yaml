@@ -1,0 +1,46 @@
+# Theme: Light — white cards on a pale grey page with a blue accent.
+#
+# Token groups:
+#   surfaces      bg (page), card (widget), inset (recessed areas), chip (pills, tags),
+#                 line / line2 / line3 (borders: regular, subtle, strong)
+#   text          tx (primary), tx2 (secondary), mu (muted labels)
+#   accent        accent (highlights, active items), onaccent (text on top of accent)
+#   data palette  d1..d4 (chart series and breakdown segments, in order)
+#   status        ok / warn / bad (indicators), okbg+oktx / warnbg+warntx / badbg+badtx
+#                 (badge background + text), okdim (dimmed "ok", e.g. idle bars)
+#
+# All 26 tokens are required. Colors are hex strings (#RRGGBB).
+name: Light
+mode: light
+tokens:
+  # surfaces
+  bg: "#F3F4F7"
+  card: "#FFFFFF"
+  inset: "#F6F7F9"
+  line: "#E2E4EA"
+  line2: "#ECEEF2"
+  chip: "#EEF0F4"
+  line3: "#CDD1DA"
+  # text
+  tx: "#15171C"
+  tx2: "#3F4551"
+  mu: "#5B6270"
+  # accent
+  accent: "#2F4BE0"
+  onaccent: "#FFFFFF"
+  # data palette
+  d1: "#2F4BE0"
+  d2: "#0E8F84"
+  d3: "#C2610C"
+  d4: "#7C3AED"
+  # status
+  ok: "#1F8A4C"
+  warn: "#B45309"
+  bad: "#C62828"
+  okbg: "#DDF3E4"
+  oktx: "#14532D"
+  warnbg: "#FBE8CC"
+  warntx: "#7A3A06"
+  badbg: "#F8D7D7"
+  badtx: "#8E1B1B"
+  okdim: "#9FD4B4"

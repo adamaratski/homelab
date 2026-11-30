@@ -1,0 +1,12 @@
+# Nginx Proxy Manager: hosts and certificate expiry.
+# `url` is the admin UI (port 81), not a proxied site. The account must not use
+# two-factor authentication; a separate view-only account is a good idea.
+adapter: nginx-proxy-manager
+title: Nginx Proxy Manager
+icon: shield
+group: Services
+link: http://192.168.1.10:81
+config:
+  url: http://192.168.1.10:81
+  email: admin@example.com      # e-mail of the NPM account
+  password: ${PASSWORD}         # set in .env next to this file

@@ -1,0 +1,145 @@
+# Preset written from the public API docs; not yet verified against a live server — run the contract check after connecting.
+#
+# Grafana adapter. Endpoints confirmed against:
+#   - GET /api/health (database, version, commit)
+#     https://grafana.com/docs/grafana/latest/developers/http_api/other/
+#   - GET /api/search?type=dash-db (array; limit default 1000, max 5000)
+#     https://grafana.com/docs/grafana/latest/developers/http_api/folder_dashboard_search/
+#   - GET /api/alertmanager/grafana/api/v2/alerts (active/silenced/inhibited query
+#     flags; items: labels, annotations, startsAt, fingerprint, status.state)
+#     Grafana's own alerting API spec: pkg/services/ngalert/api/tooling/post.json
+#     in github.com/grafana/grafana (basePath /api). This endpoint is not on a
+#     docs.grafana.com HTTP API page — it is the Alertmanager v2 API of the
+#     Grafana-managed alertmanager.
+#   - Service account tokens / Bearer header
+#     https://grafana.com/docs/grafana/latest/administration/service-accounts/
+#
+# `token` is a service account token: Grafana → Administration → Users and access →
+# Service accounts → Add service account (role Viewer is enough for dashboards;
+# reading alert instances needs the Viewer role's alerting read permissions) →
+# Add service account token.
+#
+# Not included: /api/admin/stats (dashboard/user/alert totals) — the Admin API
+# accepts basic auth only, not service account tokens.
+# stat:dashboards counts one page of search results, so it tops out at 5000.
+
+adapter: grafana
+title: Grafana
+icon: chart
+
+config:
+  type: object
+  required: [url, token]
+  properties:
+    url:
+      type: string
+      format: uri
+    token:
+      type: string
+      x-secret: true
+
+http:
+  baseUrl: "{{config.url}}"
+  headers:
+    Authorization: "Bearer {{config.token}}"
+
+channels:
+  health:server:
+    title: Server
+    description: "Checks Grafana's /api/health endpoint, including its database. Bad means Grafana answers but cannot reach its database."
+    refresh: 30s
+    request:
+      method: GET
+      path: /api/health
+    map:
+      status:
+        $path: $.database
+        $cases: { ok: ok }
+        $default: bad
+      latencyMs: $latencyMs
+      version: $.version
+
+  stat:dashboards:
+    title: Dashboards
+    description: "Number of dashboards the service account can see. One search page is counted, so the value stops at 5000."
+    link: /dashboards
+    refresh: 5m
+    minRefresh: 1m
+    history: true
+    request:
+      method: GET
+      path: /api/search
+      query:
+        type: dash-db
+        limit: 5000
+    map:
+      value:
+        $count: "$[*]"
+      unit: count
+      label: Dashboards
+
+  # Alerts currently firing in the Grafana-managed alertmanager
+  # (silenced and inhibited ones excluded).
+  stat:firing-alerts:
+    title: Firing alerts
+    description: "Alerts firing right now in the Grafana-managed Alertmanager; silenced and inhibited ones are not counted. Open the alert groups in Grafana to see which rules fired and why."
+    link: /alerting/groups
+    metric: alerts
+    refresh: 1m
+    minRefresh: 15s
+    history: true
+    request:
+      method: GET
+      path: /api/alertmanager/grafana/api/v2/alerts
+      query:
+        active: true
+        silenced: false
+        inhibited: false
+    map:
+      value:
+        $count: "$[*]"
+      unit: count
+      label: Firing alerts
+
+  list:firing-alerts:
+    title: Firing alerts
+    description: "The alerts firing right now, with their summary annotation and start time. Silenced and inhibited alerts are left out."
+    link: /alerting/groups
+    refresh: 1m
+    minRefresh: 15s
+    request:
+      method: GET
+      path: /api/alertmanager/grafana/api/v2/alerts
+      query:
+        active: true
+        silenced: false
+        inhibited: false
+    map:
+      items:
+        $each: "$[*]"
+        id: $.fingerprint
+        title:
+          $path: $.labels.alertname
+          $default: Alert
+        detail: $.annotations.summary
+        status: bad
+        time: $.startsAt
+
+  stat:silenced-alerts:
+    title: Silenced alerts
+    description: "Alerts that would be firing but are muted by a silence. Review the silences in Grafana so that none outlives its purpose."
+    link: /alerting/silences
+    refresh: 2m
+    minRefresh: 30s
+    request:
+      method: GET
+      path: /api/alertmanager/grafana/api/v2/alerts
+      query:
+        active: false
+        silenced: true
+        inhibited: false
+    map:
+      value:
+        $count: "$[*]"
+      unit: count
+      label: Silenced alerts

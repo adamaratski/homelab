@@ -1,0 +1,145 @@
+# Preset written from the public API docs; not yet verified against a live server — run the contract check after connecting.
+#
+# n8n adapter (public API v1). Endpoints confirmed against:
+#   - /healthz                      https://docs.n8n.io/hosting/logging-monitoring/monitoring/
+#   - GET /api/v1/workflows         https://docs.n8n.io/connect/n8n-api/build-and-run/workflows.md
+#   - GET /api/v1/executions        https://docs.n8n.io/connect/n8n-api/executions.md
+#   - X-N8N-API-KEY header, paging  https://docs.n8n.io/api/api-reference/
+#
+# `apiKey` is created in n8n → Settings → n8n API → Create an API key
+# (needs the workflow:list and execution:list scopes where scopes are offered).
+#
+# Limits of the API that shape these channels:
+#   - There is no "count" endpoint: counts are the length of one page, so
+#     stat:active-workflows saturates at 250 and stat:failed-executions at 100.
+#   - Executions cannot be filtered by a relative time window with static
+#     requests, so "failed" means "among the most recent failed executions".
+#   - Execution objects carry only workflowId, not the workflow name.
+
+adapter: n8n
+title: n8n
+icon: flow
+
+config:
+  type: object
+  required: [url, apiKey]
+  properties:
+    url:
+      type: string
+      format: uri
+    apiKey:
+      type: string
+      x-secret: true
+
+http:
+  baseUrl: "{{config.url}}"
+  headers:
+    X-N8N-API-KEY: "{{config.apiKey}}"
+
+channels:
+  # Reachability only; says nothing about the database.
+  health:server:
+    title: Server
+    description: "Checks that n8n answers at /healthz. This only shows that the process is reachable, not that its database works."
+    refresh: 30s
+    request:
+      method: GET
+      path: /healthz
+    map:
+      status: ok
+      latencyMs: $latencyMs
+
+  # 200 only when the database is connected and migrated.
+  health:ready:
+    title: Readiness
+    description: "Checks /healthz/readiness, which succeeds only when the database is connected and migrated. If it fails while the server is reachable, look at the database."
+    refresh: 1m
+    minRefresh: 15s
+    request:
+      method: GET
+      path: /healthz/readiness
+    map:
+      status: ok
+      latencyMs: $latencyMs
+
+  stat:active-workflows:
+    title: Active workflows
+    description: "Number of workflows that are activated, so their triggers and schedules run. One page of the API is counted, so the value stops at 250."
+    link: /home/workflows
+    refresh: 5m
+    minRefresh: 1m
+    history: true
+    request:
+      method: GET
+      path: /api/v1/workflows
+      query:
+        active: "true"
+        limit: 250
+        excludePinnedData: "true"
+    map:
+      value:
+        $count: "$.data[*]"
+      unit: count
+      label: Active workflows
+
+  stat:failed-executions:
+    title: Failed executions (latest, max 100)
+    description: "Workflow runs that ended with an error (latest page of the API, up to 100). Open n8n to see which workflow failed and why."
+    link: /home/executions
+    metric: errors
+    refresh: 2m
+    minRefresh: 30s
+    history: true
+    request:
+      method: GET
+      path: /api/v1/executions
+      query:
+        status: error
+        limit: 100
+    map:
+      value:
+        $count: "$.data[*]"
+      unit: count
+      label: Failed executions
+
+  list:failed-executions:
+    title: Recent failed executions
+    description: "The 20 most recent failed executions with the workflow id, the way the run was started and the time it stopped. Open the execution in n8n to see the failing node."
+    link: /home/executions
+    refresh: 2m
+    minRefresh: 30s
+    request:
+      method: GET
+      path: /api/v1/executions
+      query:
+        status: error
+        limit: 20
+    map:
+      items:
+        $each: "$.data[*]"
+        id: $.id
+        title:
+          $path: $.workflowId
+          $string: true
+        detail: $.mode
+        status: bad
+        time: $.stoppedAt
+
+  stat:running-executions:
+    title: Running executions
+    description: "Executions in progress right now (up to 100). A number that stays high can mean stuck or very long workflow runs."
+    link: /home/executions
+    refresh: 30s
+    minRefresh: 10s
+    history: true
+    request:
+      method: GET
+      path: /api/v1/executions
+      query:
+        status: running
+        limit: 100
+    map:
+      value:
+        $count: "$.data[*]"
+      unit: count
+      label: Running

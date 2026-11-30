@@ -1,0 +1,134 @@
+# A custom adapter: current weather from the public Open-Meteo API (no key needed).
+#
+# An adapter describes HTTP requests and how to turn each JSON answer into the
+# data a widget expects. The request used by every channel here is
+#
+#   GET https://api.open-meteo.com/v1/forecast
+#       ?latitude=52.52&longitude=13.41
+#       &current=temperature_2m,relative_humidity_2m,wind_speed_10m
+#
+# and the part of the answer we read is
+#
+#   { "current": { "temperature_2m": 18.3, "relative_humidity_2m": 62, "wind_speed_10m": 11.2 } }
+
+# ── 1. Identity ──────────────────────────────────────────────────────────────
+# `adapter` is the id that app.yaml names in its own `adapter:` field
+# (lowercase letters, digits and hyphens). `title` and `icon` are defaults for the app.
+adapter: weather
+title: Weather (Open-Meteo)
+icon: chart
+
+# ── 2. Config ────────────────────────────────────────────────────────────────
+# A JSON Schema of the settings an app must give in its app.yaml `config:` block.
+# The "New app" form in the UI is built from it. A secret (API key, password) would
+# be marked with `x-secret: true`; this API has none.
+config:
+  type: object
+  required: [latitude, longitude]
+  properties:
+    latitude:
+      type: number
+      title: Latitude
+    longitude:
+      type: number
+      title: Longitude
+
+# ── 3. HTTP ──────────────────────────────────────────────────────────────────
+# `baseUrl` is the host all requests go to; a channel can only add a path below it.
+# Most adapters use "{{config.url}}" here so the address comes from app.yaml.
+# Open-Meteo has one fixed public address, so it is written out.
+# An API with a key would also have, for example:
+#   headers:
+#     Authorization: "Bearer {{config.token}}"
+http:
+  baseUrl: https://api.open-meteo.com
+  timeout: 10s
+
+# ── 4. Channels ──────────────────────────────────────────────────────────────
+# A channel is one piece of data a widget can show. Its name is "<kind>:<name>";
+# the kind fixes the shape `map` must produce:
+#   health  { status: ok|warn|bad|unknown, message?, latencyMs?, version? }
+#   stat    { value: number, unit?, label? }
+# (the other kinds are gauge, timeseries, breakdown, list and meters).
+#
+# A widget refers to a channel as "<app id>.<channel>", e.g. weather.stat:temperature.
+#
+# Inside `map`:
+#   $.a.b            a value from the JSON answer (JSONPath)
+#   $latencyMs       how long the request took; $status is the HTTP status code
+#   any other text   is used as written
+#   {{config.x}}     (in `request` only) a value from the app's config
+channels:
+  # Is the API reachable? A failed or non-2xx request is reported as "bad"
+  # automatically; `map` only describes the good case.
+  health:api:
+    title: Open-Meteo API
+    description: "Checks that the Open-Meteo forecast API answers for the configured coordinates."
+    refresh: 5m
+    request:
+      method: GET
+      path: /v1/forecast
+      query:
+        latitude: "{{config.latitude}}"
+        longitude: "{{config.longitude}}"
+        current: temperature_2m
+    map:
+      status: ok
+      latencyMs: $latencyMs
+
+  # `history: true` stores every reading, so a chart widget can draw this channel.
+  # `refresh` is how often it is polled; `minRefresh` is the fastest a widget may ask for.
+  # Open-Meteo updates current conditions every 15 minutes, so there is no point in polling faster.
+  stat:temperature:
+    title: Temperature
+    description: "Air temperature 2 m above ground at the configured coordinates."
+    refresh: 15m
+    minRefresh: 5m
+    history: true
+    request:
+      method: GET
+      path: /v1/forecast
+      query:
+        latitude: "{{config.latitude}}"
+        longitude: "{{config.longitude}}"
+        current: temperature_2m,relative_humidity_2m,wind_speed_10m
+    map:
+      value: $.current.temperature_2m
+      unit: "°C"
+      label: Temperature
+
+  stat:humidity:
+    title: Humidity
+    description: "Relative humidity 2 m above ground."
+    refresh: 15m
+    minRefresh: 5m
+    history: true
+    request:
+      method: GET
+      path: /v1/forecast
+      query:
+        latitude: "{{config.latitude}}"
+        longitude: "{{config.longitude}}"
+        current: temperature_2m,relative_humidity_2m,wind_speed_10m
+    map:
+      value: $.current.relative_humidity_2m
+      unit: percent
+      label: Humidity
+
+  stat:wind:
+    title: Wind speed
+    description: "Wind speed 10 m above ground."
+    refresh: 15m
+    minRefresh: 5m
+    history: true
+    request:
+      method: GET
+      path: /v1/forecast
+      query:
+        latitude: "{{config.latitude}}"
+        longitude: "{{config.longitude}}"
+        current: temperature_2m,relative_humidity_2m,wind_speed_10m
+    map:
+      value: $.current.wind_speed_10m
+      unit: km/h
+      label: Wind

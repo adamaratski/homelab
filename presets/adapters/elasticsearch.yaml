@@ -1,0 +1,152 @@
+# Preset written from the public API docs; not yet verified against a live server — run the contract check after connecting.
+#
+# Elasticsearch adapter. Endpoints confirmed against:
+#   - GET /_cluster/health (status, number_of_nodes, number_of_data_nodes,
+#     active_shards, active_primary_shards, unassigned_shards,
+#     active_shards_percent_as_number)
+#     https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-cluster-health
+#   - GET /_cluster/stats (indices.count, indices.docs.count,
+#     indices.store.size_in_bytes, indices.shards.total, nodes.count.total)
+#     https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-cluster-stats
+#   - API keys: https://www.elastic.co/docs/deploy-manage/api-keys/elasticsearch-api-keys
+#     (the `Authorization: ApiKey <encoded>` header form is the standard one from the
+#     Create API key reference; that page was not re-read for this preset).
+#
+# `apiKey` is the *encoded* value (base64 of id:api_key) shown once when the key is
+# created: Kibana → Stack Management → Security → API keys → Create API key, or
+# POST /_security/api_key. The key needs the `monitor` cluster privilege.
+
+adapter: elasticsearch
+title: Elasticsearch
+icon: search
+
+config:
+  type: object
+  required: [url, apiKey]
+  properties:
+    url:
+      type: string
+      format: uri
+    apiKey:
+      type: string
+      x-secret: true
+
+http:
+  baseUrl: "{{config.url}}"
+  headers:
+    Authorization: "ApiKey {{config.apiKey}}"
+
+channels:
+  health:cluster:
+    title: Cluster
+    description: "Cluster health as reported by Elasticsearch: green is fine, yellow means some replica shards are unassigned, red means some primary shards are unavailable and their data cannot be searched."
+    refresh: 30s
+    request:
+      method: GET
+      path: /_cluster/health
+    map:
+      status:
+        $path: $.status
+        $cases: { green: ok, yellow: warn, red: bad }
+        $default: unknown
+      message: $.status
+      latencyMs: $latencyMs
+
+  stat:nodes:
+    title: Nodes
+    description: "Number of nodes currently in the cluster. A drop means a node left or crashed."
+    refresh: 1m
+    minRefresh: 15s
+    history: true
+    request:
+      method: GET
+      path: /_cluster/health
+    map:
+      value: $.number_of_nodes
+      unit: count
+      label: Nodes
+
+  stat:active-shards:
+    title: Active shards
+    description: "Number of shards, primaries and replicas, that are assigned to a node and serving requests."
+    refresh: 1m
+    minRefresh: 15s
+    history: true
+    request:
+      method: GET
+      path: /_cluster/health
+    map:
+      value: $.active_shards
+      unit: count
+      label: Active shards
+
+  stat:unassigned-shards:
+    title: Unassigned shards
+    description: "Shards that are not allocated to any node; anything above 0 makes the cluster yellow or red. On a single-node cluster replicas stay unassigned until the replica count of the indices is set to 0."
+    refresh: 1m
+    minRefresh: 15s
+    history: true
+    request:
+      method: GET
+      path: /_cluster/health
+    map:
+      value: $.unassigned_shards
+      unit: count
+      label: Unassigned shards
+
+  gauge:active-shards:
+    title: Active shards %
+    description: "Share of all shards that are active, in percent. Below 100 means some shards are unassigned or still initialising."
+    refresh: 1m
+    minRefresh: 15s
+    history: true
+    request:
+      method: GET
+      path: /_cluster/health
+    map:
+      value: $.active_shards_percent_as_number
+      max: 100
+      unit: percent
+
+  stat:documents:
+    title: Documents
+    description: "Total number of documents across all indices of the cluster."
+    refresh: 5m
+    minRefresh: 30s
+    history: true
+    request:
+      method: GET
+      path: /_cluster/stats
+    map:
+      value: $.indices.docs.count
+      unit: count
+      label: Documents
+
+  stat:store-size:
+    title: Store size
+    description: "Disk space used by the shards of all indices in the cluster. Delete or shrink old indices if it grows faster than expected."
+    metric: storage
+    refresh: 5m
+    minRefresh: 30s
+    history: true
+    request:
+      method: GET
+      path: /_cluster/stats
+    map:
+      value: $.indices.store.size_in_bytes
+      unit: bytes
+      label: Store size
+
+  stat:indices:
+    title: Indices
+    description: "Number of indices in the cluster."
+    refresh: 5m
+    minRefresh: 30s
+    history: true
+    request:
+      method: GET
+      path: /_cluster/stats
+    map:
+      value: $.indices.count
+      unit: count
+      label: Indices

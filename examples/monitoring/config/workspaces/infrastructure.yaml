@@ -1,0 +1,152 @@
+# Infrastructure dashboard: Docker, Beszel, Arcane, Grafana and Nginx Proxy Manager.
+# Field reference: see the header of data-example/config/workspaces/home.yaml.
+
+id: infrastructure
+title: Infrastructure
+icon: cpu
+columns: 6
+
+widgets:
+  # ── Row 0: Docker engine and Beszel hub ──
+  - id: docker-engine
+    type: health
+    title: Docker engine
+    source: docker.health:engine
+    layout: { x: 0, y: 0, w: 2, h: 1 }
+
+  - id: docker-running
+    type: gauge
+    title: Running containers
+    source: docker.gauge:running
+    layout: { x: 2, y: 0, w: 1, h: 1 }
+
+  # `thresholds` colour the value. Every rule is checked in order and the last match wins.
+  - id: docker-stopped
+    type: stat
+    title: Stopped
+    source: docker.stat:stopped
+    thresholds: [{ gte: 1, level: warn }, { gte: 5, level: bad }]
+    layout: { x: 3, y: 0, w: 1, h: 1 }
+
+  - id: beszel-hub
+    type: health
+    title: Beszel hub
+    source: beszel.health:hub
+    layout: { x: 4, y: 0, w: 2, h: 1 }
+
+  # ── Rows 1-2: host load from Beszel ──
+  - id: beszel-systems
+    type: meters
+    title: Hosts
+    source: beszel.meters:systems
+    layout: { x: 0, y: 1, w: 3, h: 2 }
+
+  # Per-system channels need the system NAME exactly as shown in Beszel.
+  # Replace `my-server` in the three widgets below.
+  - id: beszel-cpu-chart
+    type: chart
+    title: CPU · my-server · 24h
+    source: beszel.stat:cpu
+    params: { system: my-server }
+    period: 24h
+    layout: { x: 3, y: 1, w: 3, h: 1 }
+
+  - id: beszel-memory
+    type: gauge
+    title: Memory · my-server
+    source: beszel.gauge:memory
+    params: { system: my-server }
+    layout: { x: 3, y: 2, w: 1, h: 1 }
+
+  - id: beszel-disk
+    type: gauge
+    title: Disk · my-server
+    source: beszel.gauge:disk
+    params: { system: my-server }
+    layout: { x: 4, y: 2, w: 1, h: 1 }
+
+  - id: beszel-down
+    type: stat
+    title: Hosts down
+    source: beszel.stat:systems-down
+    thresholds: [{ gte: 1, level: bad }]
+    layout: { x: 5, y: 2, w: 1, h: 1 }
+
+  # ── Row 3: Arcane and Grafana ──
+  - id: arcane-server
+    type: health
+    title: Arcane
+    source: arcane.health:server
+    layout: { x: 0, y: 3, w: 2, h: 1 }
+
+  - id: arcane-image-updates
+    type: stat
+    title: Image updates
+    source: arcane.stat:image-updates
+    thresholds: [{ gte: 1, level: warn }]
+    layout: { x: 2, y: 3, w: 1, h: 1 }
+
+  - id: arcane-unhealthy
+    type: stat
+    title: Unhealthy
+    source: arcane.stat:containers-unhealthy
+    thresholds: [{ gte: 1, level: bad }]
+    layout: { x: 3, y: 3, w: 1, h: 1 }
+
+  - id: grafana-server
+    type: health
+    title: Grafana
+    source: grafana.health:server
+    layout: { x: 4, y: 3, w: 2, h: 1 }
+
+  # ── Rows 4-5: containers, alerts, proxy ──
+  - id: docker-containers
+    type: list
+    title: Containers
+    source: docker.list:containers
+    refresh: 15s
+    layout: { x: 0, y: 4, w: 3, h: 2 }
+
+  - id: grafana-firing
+    type: stat
+    title: Firing alerts
+    source: grafana.stat:firing-alerts
+    thresholds: [{ gte: 1, level: bad }]
+    layout: { x: 3, y: 4, w: 1, h: 1 }
+
+  - id: grafana-dashboards
+    type: stat
+    title: Dashboards
+    source: grafana.stat:dashboards
+    layout: { x: 4, y: 4, w: 1, h: 1 }
+
+  - id: npm-proxy-hosts
+    type: stat
+    title: Proxy hosts
+    source: nginx-proxy-manager.stat:proxy-hosts
+    layout: { x: 5, y: 4, w: 1, h: 1 }
+
+  - id: npm-api
+    type: health
+    title: Nginx Proxy Manager
+    source: nginx-proxy-manager.health:api
+    layout: { x: 3, y: 5, w: 2, h: 1 }
+
+  - id: npm-dead-hosts
+    type: stat
+    title: 404 hosts
+    source: nginx-proxy-manager.stat:dead-hosts
+    layout: { x: 5, y: 5, w: 1, h: 1 }
+
+  # ── Rows 6-7: certificates and alert details ──
+  - id: npm-certificates
+    type: list
+    title: Certificates
+    source: nginx-proxy-manager.list:certificates
+    layout: { x: 0, y: 6, w: 3, h: 2 }
+
+  - id: grafana-alert-list
+    type: list
+    title: Firing alerts
+    source: grafana.list:firing-alerts
+    layout: { x: 3, y: 6, w: 3, h: 2 }

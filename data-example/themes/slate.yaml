@@ -1,0 +1,46 @@
+# Theme: Slate — cool blue-grey surfaces with a frosty cyan accent.
+#
+# Token groups:
+#   surfaces      bg (page), card (widget), inset (recessed areas), chip (pills, tags),
+#                 line / line2 / line3 (borders: regular, subtle, strong)
+#   text          tx (primary), tx2 (secondary), mu (muted labels)
+#   accent        accent (highlights, active items), onaccent (text on top of accent)
+#   data palette  d1..d4 (chart series and breakdown segments, in order)
+#   status        ok / warn / bad (indicators), okbg+oktx / warnbg+warntx / badbg+badtx
+#                 (badge background + text), okdim (dimmed "ok", e.g. idle bars)
+#
+# All 26 tokens are required. Colors are hex strings (#RRGGBB).
+name: Slate
+mode: dark
+tokens:
+  # surfaces
+  bg: "#1B1F27"
+  card: "#232833"
+  inset: "#1F232D"
+  line: "#343B49"
+  line2: "#2C323E"
+  chip: "#2C3240"
+  line3: "#434C5E"
+  # text
+  tx: "#ECEFF4"
+  tx2: "#C5CCDA"
+  mu: "#A3ADBF"
+  # accent
+  accent: "#88C0D0"
+  onaccent: "#1B1F27"
+  # data palette
+  d1: "#88C0D0"
+  d2: "#B48EAD"
+  d3: "#D08770"
+  d4: "#A3BE8C"
+  # status
+  ok: "#A3BE8C"
+  warn: "#EBCB8B"
+  bad: "#E07A84"
+  okbg: "#33402F"
+  oktx: "#CFE3BF"
+  warnbg: "#463E2A"
+  warntx: "#F1DCA9"
+  badbg: "#4A2F36"
+  badtx: "#F3C2C7"
+  okdim: "#4C6350"

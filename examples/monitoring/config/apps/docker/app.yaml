@@ -1,0 +1,5 @@
+# Built-in adapter: reads the Docker engine socket mounted into the dashboard container. No key.
+adapter: docker
+title: Docker
+icon: box
+group: Hosts

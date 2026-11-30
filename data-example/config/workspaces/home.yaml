@@ -1,0 +1,86 @@
+# Dashboard: one page of widgets. Each file in this folder is a dashboard.
+# Applications are not listed here: every app has its own page, and the menu groups
+# them by the `group` field of its app.yaml.
+#
+# Dashboard fields:
+#   id        unique id (lowercase letters, digits, dashes)
+#   title     name shown in the navigation
+#   icon      icon name
+#   columns   grid width in cells (1-12)
+#   widgets   the cards on the page
+#
+# Widget fields:
+#   id        unique within the dashboard
+#   type      stat | gauge | chart | list | health | breakdown | action
+#   title     card heading
+#   source    "<integration>.<channel>", e.g. docker.stat:running. The channel kind must
+#             match the widget type (chart accepts stat, gauge or timeseries channels and
+#             draws their history)
+#   action    "<integration>.<action>" — only for type: action (instead of source)
+#   params    channel parameters, if the channel needs any (e.g. { entity: sensor.temp })
+#   refresh   poll interval override, e.g. 15s (not lower than the adapter's minRefresh)
+#   period    time window for charts, e.g. 24h (default 24h)
+#   layout    position on the `columns`-wide grid: x, y = top-left cell (from 0),
+#             w, h = width and height in cells
+
+id: home
+title: Home
+icon: home
+columns: 4
+
+widgets:
+  - id: docker-engine
+    type: health
+    title: Docker engine
+    source: docker.health:engine
+    layout: { x: 0, y: 0, w: 2, h: 1 }
+
+  - id: docker-running
+    type: gauge
+    title: Running containers
+    source: docker.gauge:running
+    layout: { x: 2, y: 0, w: 1, h: 1 }
+
+  - id: docker-stopped
+    type: stat
+    title: Stopped
+    source: docker.stat:stopped
+    layout: { x: 3, y: 0, w: 1, h: 1 }
+
+  - id: docker-running-chart
+    type: chart
+    title: Running containers · 24h
+    source: docker.stat:running
+    period: 24h
+    layout: { x: 0, y: 1, w: 2, h: 1 }
+
+  - id: docker-states
+    type: breakdown
+    title: Container states
+    source: docker.breakdown:states
+    layout: { x: 2, y: 1, w: 2, h: 1 }
+
+  - id: docker-containers
+    type: list
+    title: Containers
+    source: docker.list:containers
+    refresh: 15s
+    layout: { x: 0, y: 2, w: 2, h: 2 }
+
+  - id: system-memory
+    type: stat
+    title: Dashboard memory
+    source: system.stat:memory
+    layout: { x: 2, y: 2, w: 1, h: 1 }
+
+  - id: system-uptime
+    type: stat
+    title: Dashboard uptime
+    source: system.stat:uptime
+    layout: { x: 3, y: 2, w: 1, h: 1 }
+
+  - id: system-health
+    type: health
+    title: Dashboard
+    source: system.health:self
+    layout: { x: 2, y: 3, w: 2, h: 1 }

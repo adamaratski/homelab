@@ -1,0 +1,67 @@
+# Preset written from the public API docs; not yet verified against a live server — run the contract check after connecting.
+#
+# LiteLLM proxy adapter. Endpoints confirmed against:
+#   - GET /health/liveliness (no auth, 200 "I'm alive!")
+#   - GET /health/readiness  (no auth; { status: "healthy", db: "connected" |
+#     "disconnected" | "Not connected" }, 503 when a configured DB is unreachable)
+#   - GET /health            (Bearer key; healthy_count, unhealthy_count,
+#     healthy_endpoints, unhealthy_endpoints)
+#     all three: https://docs.litellm.ai/docs/proxy/health
+#
+# No API key is needed: both channels use unauthenticated endpoints.
+#
+# Not included (see docs.litellm.ai/docs/proxy/cost_tracking): spend / usage.
+# /user/daily/activity and /spend/logs need start_date/end_date query values,
+# which static requests cannot compute, and /global/spend/report is Enterprise.
+
+adapter: litellm
+title: LiteLLM
+icon: bot
+
+config:
+  type: object
+  required: [url]
+  properties:
+    url:
+      type: string
+      format: uri
+    apiKey:
+      type: string
+      x-secret: true
+
+http:
+  baseUrl: "{{config.url}}"
+
+channels:
+  health:liveliness:
+    title: Proxy
+    description: "Checks that the LiteLLM proxy process is running and answering. It does not test any model or the database."
+    refresh: 30s
+    request:
+      method: GET
+      path: /health/liveliness
+    map:
+      status: ok
+      latencyMs: $latencyMs
+
+  # "Not connected" = no database configured, which is a valid setup.
+  health:readiness:
+    title: Readiness
+    description: "Checks that the proxy is ready to serve requests and shows the state of its database connection. A warning or failure means a configured database cannot be reached; Not connected means no database is configured, which is a valid setup."
+    refresh: 1m
+    minRefresh: 15s
+    request:
+      method: GET
+      path: /health/readiness
+    map:
+      status:
+        $path: $.db
+        $cases: { connected: ok, "Not connected": ok, disconnected: warn }
+        $default: unknown
+      message: $.db
+      latencyMs: $latencyMs
+
+  # Deliberately NOT included: channels on GET /health (healthy/unhealthy deployment
+  # counts). The dashboard polls every channel of a connected integration, and that
+  # endpoint sends a paid test request to each model unless background health checks
+  # are enabled in the proxy. Add them in your own adapter only if they are.

@@ -1,0 +1,9 @@
+# Grafana: health, dashboard count and firing alerts.
+adapter: grafana
+title: Grafana
+icon: chart
+group: Services
+link: http://192.168.1.10:3000
+config:
+  url: http://192.168.1.10:3000
+  token: ${TOKEN}               # set in .env next to this file

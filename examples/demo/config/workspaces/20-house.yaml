@@ -1,0 +1,15 @@
+id: house
+title: House
+icon: home
+columns: 4
+
+widgets:
+  - { id: core, type: health, title: Smart home core, source: "house.health:core", layout: { x: 0, y: 0, w: 1, h: 1 } }
+  - { id: living-room, type: stat, title: Living room, source: "house.stat:temperature", layout: { x: 1, y: 0, w: 1, h: 1 } }
+  - { id: humidity, type: stat, title: Humidity, source: "house.stat:humidity", layout: { x: 2, y: 0, w: 1, h: 1 } }
+  - { id: lights, type: stat, title: Lights on, source: "house.stat:lights-on", layout: { x: 3, y: 0, w: 1, h: 1 } }
+  - { id: power, type: chart, title: Power draw · 24h, source: "house.stat:power", period: 24h, layout: { x: 0, y: 1, w: 2, h: 1 } }
+  - { id: temperature-chart, type: chart, title: Living room · 24h, source: "house.stat:temperature", period: 24h, layout: { x: 2, y: 1, w: 2, h: 1 } }
+  - { id: rooms, type: list, title: Rooms, source: "house.list:rooms", layout: { x: 0, y: 2, w: 2, h: 2 } }
+  - { id: energy, type: breakdown, title: Energy today, source: "house.breakdown:energy", layout: { x: 2, y: 2, w: 2, h: 1 } }
+  - { id: photo-storage, type: chart, title: Photo storage · 7d, source: "photos.stat:storage", period: 7d, layout: { x: 2, y: 3, w: 2, h: 1 } }

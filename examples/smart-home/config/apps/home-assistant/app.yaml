@@ -1,0 +1,10 @@
+# Home Assistant. The token must belong to an administrator account:
+# most channels use the template API, which is admin-only.
+adapter: home-assistant
+title: Home Assistant
+icon: home
+group: Smart home
+link: http://192.168.1.10:8123
+config:
+  url: http://192.168.1.10:8123
+  token: ${TOKEN}           # set in .env next to this file

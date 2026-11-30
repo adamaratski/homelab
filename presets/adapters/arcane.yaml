@@ -1,0 +1,274 @@
+# Preset written from the public API docs; not yet verified against a live server — run the contract check after connecting.
+# Paths verified against the OpenAPI schema served by a live Arcane v3.2.0 at /api/openapi.json:
+# resources live under /api/agents/{id}/... (id "0" = the local Docker engine).
+#
+# Arcane (getarcane.app, github.com/getarcaneapp/arcane) adapter.
+# Confirmed against the docs:
+#   - X-Api-Key header, /api prefix, /api/environments/{id}/... layout,
+#     where keys are created        https://getarcane.app/docs/reference/api.html
+# The docs page lists no individual endpoints (it points to /api/docs and
+# /api/openapi.json on your own instance), so paths and field names below were
+# confirmed against the source on branch main instead:
+#   - GET /api/health ({ status: "UP" }, no auth)
+#     backend/internal/health/module.go, types/system.go
+#   - GET /api/environments/{id}/containers/counts
+#     (data.runningContainers, stoppedContainers, totalContainers,
+#     unhealthyContainers, updatesAvailable)
+#     backend/internal/container/module.go, types/container.go
+#   - GET /api/environments/{id}/projects/counts
+#     (data.runningProjects, stoppedProjects, totalProjects, updatesAvailable)
+#     backend/internal/project/module.go, types/project.go
+#   - GET /api/environments/{id}/images/updates/summary
+#     (data.totalImages, imagesWithUpdates, digestUpdates, errorsCount)
+#     backend/internal/imageupdate/module.go, types/imageupdate.go
+#   - response envelope { success, data }   types/base.go
+#   Check them against /api/docs on your instance — source on main can be ahead of
+#   the release you run.
+#
+# `apiKey`: Arcane → Settings → API Keys → Add API Key (shown once), or the
+# ADMIN_STATIC_API_KEY environment variable.
+# `environmentId`: "0" is the local Docker environment; other ids are in the URL
+# of the environment's page.
+#
+# No "run updater" action: POST /api/environments/{id}/updater/run exists in the
+# source, but the documentation does not describe it (the documented way to trigger
+# updates remotely is an inbound webhook, POST /api/webhooks/trigger/{token}).
+
+adapter: arcane
+title: Arcane
+icon: box
+
+config:
+  type: object
+  required: [url, apiKey, environmentId]
+  properties:
+    url:
+      type: string
+      format: uri
+    apiKey:
+      type: string
+      x-secret: true
+    environmentId:
+      type: string
+      default: "0"
+
+http:
+  baseUrl: "{{config.url}}"
+  headers:
+    X-Api-Key: "{{config.apiKey}}"
+
+channels:
+  health:server:
+    title: Server
+    refresh: 30s
+    request:
+      method: GET
+      path: /api/health
+    map:
+      status:
+        $path: $.status
+        $cases: { UP: ok, DOWN: bad }
+        $default: unknown
+      latencyMs: $latencyMs
+
+  stat:containers-running:
+    title: Running containers
+    description: "Containers currently running on the Docker engine Arcane manages. A drop means something stopped or crashed — the container list shows which one."
+    metric: containers
+    link: /containers
+    refresh: 1m
+    minRefresh: 15s
+    history: true
+    request:
+      method: GET
+      path: "/api/agents/{{config.environmentId}}/containers/counts"
+    map:
+      value: $.data.runningContainers
+      unit: count
+      label: Running
+
+  stat:containers-stopped:
+    title: Stopped containers
+    description: "Containers that exist but are not running. Some are stopped on purpose; an unexpected one usually needs a look at its logs and a restart."
+    metric: stopped
+    link: /containers
+    refresh: 1m
+    minRefresh: 15s
+    history: true
+    request:
+      method: GET
+      path: "/api/agents/{{config.environmentId}}/containers/counts"
+    map:
+      value: $.data.stoppedContainers
+      unit: count
+      label: Stopped
+
+  stat:containers-unhealthy:
+    title: Unhealthy containers
+    description: "Running containers whose own health check is failing. The service inside is up but not answering correctly — check its logs or restart it."
+    metric: errors
+    link: /containers
+    refresh: 1m
+    minRefresh: 15s
+    history: true
+    request:
+      method: GET
+      path: "/api/agents/{{config.environmentId}}/containers/counts"
+    map:
+      value:
+        $path: $.data.unhealthyContainers
+        $default: 0
+      unit: count
+      label: Unhealthy
+
+  gauge:containers-running:
+    title: Containers running
+    description: "Running containers out of all containers on the engine."
+    link: /containers
+    refresh: 1m
+    minRefresh: 15s
+    request:
+      method: GET
+      path: "/api/agents/{{config.environmentId}}/containers/counts"
+    map:
+      value: $.data.runningContainers
+      max: $.data.totalContainers
+      unit: count
+
+  stat:projects-running:
+    title: Running projects
+    description: "Compose projects (stacks) with running services."
+    link: /projects
+    refresh: 1m
+    minRefresh: 15s
+    history: true
+    request:
+      method: GET
+      path: "/api/agents/{{config.environmentId}}/projects/counts"
+    map:
+      value: $.data.runningProjects
+      unit: count
+      label: Running projects
+
+  stat:projects-total:
+    title: Projects
+    description: "All Compose projects Arcane knows about, running or not."
+    link: /projects
+    refresh: 5m
+    minRefresh: 30s
+    history: true
+    request:
+      method: GET
+      path: "/api/agents/{{config.environmentId}}/projects/counts"
+    map:
+      value: $.data.totalProjects
+      unit: count
+      label: Projects
+
+  stat:image-updates:
+    title: Images with updates
+    description: "Images for which Arcane found a newer version in the registry at its last check. Review them in Arcane and update the ones you want; \"Check for updates\" asks the registries again."
+    metric: updates
+    link: /images
+    refresh: 5m
+    minRefresh: 1m
+    history: true
+    request:
+      method: GET
+      path: "/api/agents/{{config.environmentId}}/images/updates/summary"
+    map:
+      value: $.data.imagesWithUpdates
+      unit: count
+      label: Image updates
+
+  stat:images:
+    title: Images
+    description: "Images stored on the engine. Unused ones only take disk space and can be pruned in Arcane."
+    link: /images
+    refresh: 5m
+    minRefresh: 1m
+    history: true
+    request:
+      method: GET
+      path: "/api/agents/{{config.environmentId}}/images/updates/summary"
+    map:
+      value: $.data.totalImages
+      unit: count
+      label: Images
+
+  # Field names (id, names, image, state, status) are from the ContainerPaginatedResponse schema.
+  list:containers:
+    title: Containers
+    description: "Every container on the engine with its state. Start, stop or restart one from its row."
+    link: /containers
+    refresh: 30s
+    minRefresh: 10s
+    request:
+      method: GET
+      path: "/api/agents/{{config.environmentId}}/containers"
+      query: { limit: 200 }
+    map:
+      items:
+        $each: "$.data[*]"
+        id: $.id
+        title: "$.names[0]"
+        detail: $.image
+        value: $.status
+        status:
+          $path: $.state
+          $cases: { running: ok, exited: bad, dead: bad }
+          $default: warn
+
+# Lifecycle endpoint: POST /api/agents/{id}/containers/{containerId}?action=start|stop|restart
+# (parameter list confirmed in the same schema). Bulk "update everything" is deliberately not offered.
+actions:
+  check-updates:
+    title: { en: Check for updates, ru: Проверить обновления }
+    role: admin
+    confirm: false
+    steps:
+      - request:
+          method: POST
+          path: "/api/agents/{{config.environmentId}}/images/updates/check"
+          query: { action: all }
+          body: {}
+    invalidates: ["stat:image-updates"]
+
+  restart-container:
+    title: { en: Restart, ru: Перезапустить }
+    role: admin
+    confirm: true
+    params: { type: object, required: [container], properties: { container: { type: string, title: Container id } } }
+    item: { channel: "list:containers", param: container, field: id }
+    steps:
+      - request:
+          method: POST
+          path: "/api/agents/{{config.environmentId}}/containers/{{params.container}}"
+          query: { action: restart }
+    invalidates: ["list:containers", "stat:containers-running", "stat:containers-stopped", "gauge:containers-running"]
+
+  stop-container:
+    title: { en: Stop, ru: Остановить }
+    role: admin
+    confirm: true
+    params: { type: object, required: [container], properties: { container: { type: string, title: Container id } } }
+    item: { channel: "list:containers", param: container, field: id }
+    steps:
+      - request:
+          method: POST
+          path: "/api/agents/{{config.environmentId}}/containers/{{params.container}}"
+          query: { action: stop }
+    invalidates: ["list:containers", "stat:containers-running", "stat:containers-stopped", "gauge:containers-running"]
+
+  start-container:
+    title: { en: Start, ru: Запустить }
+    role: admin
+    confirm: false
+    params: { type: object, required: [container], properties: { container: { type: string, title: Container id } } }
+    item: { channel: "list:containers", param: container, field: id }
+    steps:
+      - request:
+          method: POST
+          path: "/api/agents/{{config.environmentId}}/containers/{{params.container}}"
+          query: { action: start }
+    invalidates: ["list:containers", "stat:containers-running", "stat:containers-stopped", "gauge:containers-running"]

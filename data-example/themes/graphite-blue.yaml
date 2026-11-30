@@ -1,0 +1,46 @@
+# Theme: Graphite Blue — near-black neutral surfaces with a soft blue accent.
+#
+# Token groups:
+#   surfaces      bg (page), card (widget), inset (recessed areas), chip (pills, tags),
+#                 line / line2 / line3 (borders: regular, subtle, strong)
+#   text          tx (primary), tx2 (secondary), mu (muted labels)
+#   accent        accent (highlights, active items), onaccent (text on top of accent)
+#   data palette  d1..d4 (chart series and breakdown segments, in order)
+#   status        ok / warn / bad (indicators), okbg+oktx / warnbg+warntx / badbg+badtx
+#                 (badge background + text), okdim (dimmed "ok", e.g. idle bars)
+#
+# All 26 tokens are required. Colors are hex strings (#RRGGBB).
+name: Graphite Blue
+mode: dark
+tokens:
+  # surfaces
+  bg: "#0B0C0E"
+  card: "#131519"
+  inset: "#0F1114"
+  line: "#23262D"
+  line2: "#1E2127"
+  chip: "#1D2027"
+  line3: "#2E323B"
+  # text
+  tx: "#ECEEF2"
+  tx2: "#B4BAC6"
+  mu: "#9BA1AD"
+  # accent
+  accent: "#8FA6D6"
+  onaccent: "#0B0C0E"
+  # data palette
+  d1: "#7DBDB1"
+  d2: "#8FA6D6"
+  d3: "#D9A27A"
+  d4: "#A99BD6"
+  # status
+  ok: "#7CC49A"
+  warn: "#DDB56A"
+  bad: "#E5807F"
+  okbg: "#17382A"
+  oktx: "#A6EBC1"
+  warnbg: "#3D3116"
+  warntx: "#F7D48A"
+  badbg: "#4A2326"
+  badtx: "#FFB3B3"
+  okdim: "#35604A"

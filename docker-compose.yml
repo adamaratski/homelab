@@ -1,0 +1,34 @@
+# Build and run from a checkout:   docker compose up -d --build
+# To run the published image without the source, use deploy/docker-compose.yml instead.
+services:
+  homelab:
+    image: ghcr.io/adamaratski/homelab:latest
+    build: .
+    ports:
+      # HOMELAB_BIND=127.0.0.1 keeps the dashboard reachable from this machine only.
+      # HOMELAB_PORT changes the host port if 8090 is taken.
+      - "${HOMELAB_BIND:-0.0.0.0}:${HOMELAB_PORT:-8090}:8080"
+    restart: unless-stopped
+    environment:
+      # Which ready-made config an empty ./data starts with: a folder name from examples/
+      # (demo, media, monitoring, smart-home, custom-adapter). Empty = the minimal default.
+      HOMELAB_EXAMPLE: ${HOMELAB_EXAMPLE:-}
+    volumes:
+      # Config and themes are plain YAML you edit on the host.
+      - ./data/config:/data/config
+      - ./data/themes:/data/themes
+      # SQLite lives in a named volume because WAL mode is unreliable
+      # on Windows/macOS bind mounts.
+      - homelab-db:/data/db
+      # Read-only access to the Docker engine for the built-in docker adapter.
+      # Remove this line if you do not want the dashboard to see your containers.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    # Secrets referenced as ${VAR} in an app's app.yaml come from that app's own .env
+    # (config/apps/<id>/.env) or, as a fallback, from this shared .env
+    # (copy .env.example to .env and fill it in; .env is git- and docker-ignored).
+    env_file:
+      - path: .env
+        required: false
+
+volumes:
+  homelab-db:

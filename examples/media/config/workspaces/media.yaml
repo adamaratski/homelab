@@ -1,0 +1,98 @@
+# Media dashboard: Immich, Paperless-ngx and a reachability check for Jellyfin.
+# Field reference: see the header of data-example/config/workspaces/home.yaml.
+
+id: media
+title: Media
+icon: image
+columns: 6
+
+widgets:
+  # ── Immich ──
+  - id: immich-server
+    type: health
+    title: Immich
+    source: immich.health:server
+    layout: { x: 0, y: 0, w: 2, h: 1 }
+
+  - id: immich-photos
+    type: stat
+    title: Photos
+    source: immich.stat:photos
+    layout: { x: 2, y: 0, w: 1, h: 1 }
+
+  - id: immich-videos
+    type: stat
+    title: Videos
+    source: immich.stat:videos
+    layout: { x: 3, y: 0, w: 1, h: 1 }
+
+  - id: immich-storage
+    type: stat
+    title: Library size
+    source: immich.stat:usage
+    layout: { x: 4, y: 0, w: 1, h: 1 }
+
+  # Reachability only: the `web` adapter has a single channel, health:http.
+  - id: jellyfin-up
+    type: health
+    title: Jellyfin
+    source: jellyfin.health:http
+    layout: { x: 5, y: 0, w: 1, h: 1 }
+
+  # A chart draws the recorded history of a stat channel.
+  - id: immich-storage-chart
+    type: chart
+    title: Library size · 30 days
+    source: immich.stat:usage
+    period: 30d
+    layout: { x: 0, y: 1, w: 3, h: 2 }
+
+  - id: immich-users
+    type: breakdown
+    title: Storage by user
+    source: immich.breakdown:users
+    layout: { x: 3, y: 1, w: 3, h: 2 }
+
+  # ── Paperless-ngx ──
+  - id: paperless-api
+    type: health
+    title: Paperless-ngx
+    source: paperless.health:api
+    layout: { x: 0, y: 3, w: 2, h: 1 }
+
+  - id: paperless-documents
+    type: stat
+    title: Documents
+    source: paperless.stat:documents
+    layout: { x: 2, y: 3, w: 1, h: 1 }
+
+  - id: paperless-inbox
+    type: stat
+    title: Inbox
+    source: paperless.stat:inbox
+    layout: { x: 3, y: 3, w: 1, h: 1 }
+
+  - id: paperless-tags
+    type: stat
+    title: Tags
+    source: paperless.stat:tags
+    layout: { x: 4, y: 3, w: 1, h: 1 }
+
+  - id: paperless-correspondents
+    type: stat
+    title: Correspondents
+    source: paperless.stat:correspondents
+    layout: { x: 5, y: 3, w: 1, h: 1 }
+
+  - id: paperless-documents-chart
+    type: chart
+    title: Documents · 30 days
+    source: paperless.stat:documents
+    period: 30d
+    layout: { x: 0, y: 4, w: 3, h: 2 }
+
+  - id: paperless-file-types
+    type: breakdown
+    title: Documents by file type
+    source: paperless.breakdown:file-types
+    layout: { x: 3, y: 4, w: 3, h: 2 }

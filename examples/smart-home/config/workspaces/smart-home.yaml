@@ -1,0 +1,121 @@
+# Smart home dashboard: Home Assistant widgets that take `params`, plus Kokoro TTS.
+# Field reference: see the header of data-example/config/workspaces/home.yaml.
+#
+# The entity ids below (sensor.living_room_temperature, light.kitchen, ...) are
+# placeholders. Replace them with ids from Home Assistant -> Settings -> Devices & services -> Entities.
+
+id: smart-home
+title: Smart home
+icon: home
+columns: 4
+
+widgets:
+  # ── Row 0: overview (these channels need no params) ──
+  - id: ha-core
+    type: health
+    title: Home Assistant
+    source: home-assistant.health:core
+    layout: { x: 0, y: 0, w: 2, h: 1 }
+
+  - id: ha-lights-on
+    type: stat
+    title: Lights on
+    source: home-assistant.stat:lights-on
+    layout: { x: 2, y: 0, w: 1, h: 1 }
+
+  - id: ha-persons-home
+    type: stat
+    title: At home
+    source: home-assistant.stat:persons-home
+    layout: { x: 3, y: 0, w: 1, h: 1 }
+
+  # ── Row 1: single entities ──
+  # stat:entity shows the numeric state of one entity; `params.entity` is required.
+  # The same channel can back any number of widgets with different params.
+  - id: living-room-temperature
+    type: stat
+    title: Living room
+    source: home-assistant.stat:entity
+    params: { entity: sensor.living_room_temperature }
+    layout: { x: 0, y: 1, w: 1, h: 1 }
+
+  - id: living-room-humidity
+    type: stat
+    title: Humidity
+    source: home-assistant.stat:entity
+    params: { entity: sensor.living_room_humidity }
+    thresholds: [{ gte: 60, level: warn }, { gte: 70, level: bad }]
+    layout: { x: 1, y: 1, w: 1, h: 1 }
+
+  # gauge:entity needs the entity and the top of the scale.
+  - id: phone-battery
+    type: gauge
+    title: Phone battery
+    source: home-assistant.gauge:entity
+    params: { entity: sensor.phone_battery_level, max: 100 }
+    layout: { x: 2, y: 1, w: 1, h: 1 }
+
+  - id: ha-unavailable
+    type: stat
+    title: Unavailable
+    source: home-assistant.stat:unavailable
+    thresholds: [{ gte: 10, level: warn }]
+    layout: { x: 3, y: 1, w: 1, h: 1 }
+
+  # ── Rows 2-3: history and lists ──
+  # A chart over stat:entity draws the history the dashboard has recorded for that entity.
+  - id: living-room-temperature-chart
+    type: chart
+    title: Living room temperature · 24h
+    source: home-assistant.stat:entity
+    params: { entity: sensor.living_room_temperature }
+    period: 24h
+    layout: { x: 0, y: 2, w: 2, h: 2 }
+
+  - id: ha-lights-list
+    type: list
+    title: Lights on
+    source: home-assistant.list:lights-on
+    layout: { x: 2, y: 2, w: 2, h: 2 }
+
+  # ── Row 4 ──
+  # An action widget uses `action` instead of `source`. It only works after
+  # `actions.enabled: true` in settings.yaml (off by default - read the warning there).
+  - id: kitchen-light-toggle
+    type: action
+    title: Kitchen light
+    action: home-assistant.toggle
+    params: { entity: light.kitchen }
+    layout: { x: 0, y: 4, w: 1, h: 1 }
+
+  - id: ha-pending-updates
+    type: stat
+    title: Updates
+    source: home-assistant.stat:pending-updates
+    layout: { x: 1, y: 4, w: 1, h: 1 }
+
+  - id: kokoro-server
+    type: health
+    title: Kokoro TTS
+    source: kokoro.health:server
+    layout: { x: 2, y: 4, w: 1, h: 1 }
+
+  - id: kokoro-voices
+    type: stat
+    title: Voices
+    source: kokoro.stat:voices
+    layout: { x: 3, y: 4, w: 1, h: 1 }
+
+  # ── Rows 5-6 ──
+  - id: kokoro-synthesis-chart
+    type: chart
+    title: Speech synthesis time · 24h
+    source: kokoro.stat:synthesis-time
+    period: 24h
+    layout: { x: 0, y: 5, w: 2, h: 2 }
+
+  - id: ha-unavailable-list
+    type: list
+    title: Unavailable entities
+    source: home-assistant.list:unavailable
+    layout: { x: 2, y: 5, w: 2, h: 2 }

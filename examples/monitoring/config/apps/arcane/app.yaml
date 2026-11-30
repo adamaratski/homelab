@@ -1,0 +1,10 @@
+# Arcane: containers, Compose projects and image updates.
+adapter: arcane
+title: Arcane
+icon: box
+group: Hosts
+link: http://192.168.1.10:3552
+config:
+  url: http://192.168.1.10:3552
+  apiKey: ${API_KEY}            # set in .env next to this file
+  environmentId: "0"            # "0" = the local Docker environment

@@ -1,0 +1,101 @@
+# Preset written from the public API docs; not yet verified against a live server — run the contract check after connecting.
+#
+# Immich adapter. Channels other than health:server call /api/server/statistics,
+# which needs an API key that belongs to an admin user.
+
+adapter: immich
+title: Immich
+icon: image
+
+config:
+  type: object
+  required: [url, apiKey]
+  properties:
+    url:
+      type: string
+      format: uri
+    apiKey:
+      type: string
+      x-secret: true
+
+http:
+  baseUrl: "{{config.url}}"
+  headers:
+    x-api-key: "{{config.apiKey}}"
+
+channels:
+  health:server:
+    title: Server
+    description: "Checks that the Immich server answers its ping endpoint."
+    refresh: 30s
+    request:
+      method: GET
+      path: /api/server/ping
+    map:
+      status:
+        $path: $.res
+        $cases: { pong: ok }
+        $default: bad
+      latencyMs: $latencyMs
+
+  stat:photos:
+    title: Photos
+    description: "Number of photos stored in Immich, across all users."
+    link: /admin/server-status
+    refresh: 5m
+    minRefresh: 30s
+    history: true
+    request:
+      method: GET
+      path: /api/server/statistics
+    map:
+      value: $.photos
+      unit: count
+      label: Photos
+
+  stat:videos:
+    title: Videos
+    description: "Number of videos stored in Immich, across all users."
+    link: /admin/server-status
+    refresh: 5m
+    minRefresh: 30s
+    history: true
+    request:
+      method: GET
+      path: /api/server/statistics
+    map:
+      value: $.videos
+      unit: count
+      label: Videos
+
+  stat:usage:
+    title: Storage
+    description: "Disk space taken by the photos and videos of all users, as counted by Immich. Compare it with the free space on the volume that holds the library."
+    link: /admin/server-status
+    metric: storage
+    refresh: 5m
+    minRefresh: 30s
+    history: true
+    request:
+      method: GET
+      path: /api/server/statistics
+    map:
+      value: $.usage
+      unit: bytes
+      label: Storage
+
+  breakdown:users:
+    title: Storage by user
+    description: "Disk space taken by each user's photos and videos. Shows who is filling the library."
+    link: /admin/server-status
+    refresh: 5m
+    minRefresh: 30s
+    request:
+      method: GET
+      path: /api/server/statistics
+    map:
+      unit: bytes
+      items:
+        $each: "$.usageByUser[*]"
+        label: $.userName
+        value: $.usage

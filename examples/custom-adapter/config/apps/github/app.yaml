@@ -1,0 +1,9 @@
+# The ready-made `web` preset: checks that an address answers and records the response time.
+# No adapter.yaml and no key - compare with ../weather, which brings its own adapter.
+adapter: web
+title: GitHub status
+icon: shield
+group: Outside world
+link: https://www.githubstatus.com
+config:
+  url: https://www.githubstatus.com

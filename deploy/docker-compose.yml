@@ -1,0 +1,26 @@
+# Runs the published image; no source checkout needed.
+#
+#   mkdir homelab && cd homelab
+#   curl -fsSLO https://raw.githubusercontent.com/adamaratski/homelab/main/deploy/docker-compose.yml
+#   docker compose up -d
+#
+# Then open http://localhost:8090. The config appears in ./data/config on first start.
+services:
+  homelab:
+    image: ghcr.io/adamaratski/homelab:latest
+    ports:
+      - "${HOMELAB_BIND:-0.0.0.0}:${HOMELAB_PORT:-8090}:8080"
+    restart: unless-stopped
+    environment:
+      # demo | media | monitoring | smart-home | custom-adapter, or empty for the minimal default.
+      # Only used while ./data/config is still empty.
+      HOMELAB_EXAMPLE: ${HOMELAB_EXAMPLE:-}
+    volumes:
+      - ./data/config:/data/config
+      - ./data/themes:/data/themes
+      - homelab-db:/data/db
+      # Read-only access to the Docker engine for the built-in docker adapter (optional).
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+volumes:
+  homelab-db:

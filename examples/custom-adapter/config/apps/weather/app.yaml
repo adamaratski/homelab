@@ -1,0 +1,13 @@
+# An app with its own adapter. Because this folder contains adapter.yaml, that file
+# is used for this app (and only for this app). `adapter:` below names it.
+adapter: weather
+title: Weather
+icon: chart
+group: Outside world
+link: https://open-meteo.com
+
+# Values the adapter reads as {{config.<name>}}. Open-Meteo needs no key,
+# so there is no ${SECRET} here and no .env file.
+config:
+  latitude: 52.52     # Berlin - replace with your own coordinates
+  longitude: 13.41

@@ -1,0 +1,25 @@
+# The demo overview dashboard. Every source is an app that uses the built-in `demo` adapter.
+id: overview
+title: Overview
+icon: home
+columns: 6
+
+widgets:
+  - { id: systems, type: meters, title: Systems load, source: "atlas.meters:systems", layout: { x: 0, y: 0, w: 6, h: 1 } }
+
+  - { id: cpu, type: chart, title: atlas CPU · 24h, source: "atlas.stat:cpu", period: 24h, thresholds: [{ gte: 80, level: warn }, { gte: 95, level: bad }], layout: { x: 0, y: 1, w: 2, h: 1 } }
+  - { id: memory, type: gauge, title: atlas memory, source: "atlas.gauge:memory", layout: { x: 2, y: 1, w: 1, h: 1 } }
+  - { id: disk, type: gauge, title: atlas disk, source: "atlas.gauge:disk", layout: { x: 3, y: 1, w: 1, h: 1 } }
+  - { id: temperature, type: stat, title: atlas temperature, source: "atlas.stat:temperature", layout: { x: 4, y: 1, w: 1, h: 1 } }
+  - { id: agent, type: health, title: Atlas agent, source: "atlas.health:agent", layout: { x: 5, y: 1, w: 1, h: 1 } }
+
+  - { id: requests, type: chart, title: Proxy requests · 24h, source: "proxy.stat:requests", period: 24h, layout: { x: 0, y: 2, w: 2, h: 1 } }
+  - { id: errors, type: stat, title: Proxy errors, source: "proxy.stat:errors", thresholds: [{ gte: 5, level: warn }, { gte: 20, level: bad }], layout: { x: 2, y: 2, w: 1, h: 1 } }
+  - { id: latency, type: stat, title: Median latency, source: "proxy.stat:latency", layout: { x: 3, y: 2, w: 1, h: 1 } }
+  - { id: running, type: gauge, title: Containers running, source: "containers.gauge:running", layout: { x: 4, y: 2, w: 1, h: 1 } }
+  - { id: updates, type: stat, title: Image updates, source: "containers.stat:updates", thresholds: [{ gte: 1, level: warn }], layout: { x: 5, y: 2, w: 1, h: 1 } }
+
+  - { id: container-list, type: list, title: Containers, source: "containers.list:containers", layout: { x: 0, y: 3, w: 3, h: 2 } }
+  - { id: certificates, type: list, title: Certificates, source: "proxy.list:certificates", layout: { x: 3, y: 3, w: 3, h: 1 } }
+  - { id: storage-users, type: breakdown, title: Photo storage by user, source: "photos.breakdown:users", layout: { x: 3, y: 4, w: 2, h: 1 } }
+  - { id: photo-count, type: stat, title: Photos, source: "photos.stat:photos", layout: { x: 5, y: 4, w: 1, h: 1 } }

@@ -1,0 +1,121 @@
+# Preset written from the public REST API reference; not yet verified against a live server —
+# run the contract check after connecting.
+#
+# Qdrant vector database. Endpoints (https://api.qdrant.tech/api-reference):
+#   - GET /healthz                      plain text, no API key needed
+#   - GET /                             { title, version }
+#   - GET /collections                  { result: { collections: [{ name }] } }
+#   - GET /collections/{name}           { result: { status, points_count, indexed_vectors_count, segments_count } }
+# The key is sent in the `api-key` header. Leave it empty if the instance runs without one.
+# A read-only key is enough for everything here.
+
+adapter: qdrant
+title: Qdrant
+icon: database
+
+config:
+  type: object
+  required: [url]
+  properties:
+    url:
+      type: string
+      format: uri
+      title: Qdrant address (REST port, 6333 by default)
+    apiKey:
+      type: string
+      title: API key
+      x-secret: true
+
+http:
+  baseUrl: "{{config.url}}"
+  headers:
+    api-key: "{{config.apiKey}}"
+
+channels:
+  health:server:
+    title: Server
+    description: "Checks that Qdrant answers its health endpoint. This works without an API key."
+    refresh: 30s
+    request: { method: GET, path: /healthz }
+    map:
+      status: ok
+      latencyMs: $latencyMs
+
+  health:version:
+    title: Version
+    description: "Reads the server version. A warning here with a healthy server means the API key is missing or rejected."
+    refresh: 5m
+    minRefresh: 30s
+    request: { method: GET, path: / }
+    map:
+      status: ok
+      version: $.version
+      latencyMs: $latencyMs
+
+  stat:collections:
+    title: Collections
+    description: "Number of collections in this Qdrant instance."
+    link: /dashboard#/collections
+    refresh: 1m
+    minRefresh: 15s
+    history: true
+    request: { method: GET, path: /collections }
+    map:
+      value: { $count: "$.result.collections[*]" }
+      unit: count
+      label: Collections
+
+  list:collections:
+    title: Collections
+    description: "Names of all collections. Add a widget with the collection name to see its size and state."
+    link: /dashboard#/collections
+    refresh: 1m
+    minRefresh: 15s
+    request: { method: GET, path: /collections }
+    map:
+      items:
+        $each: "$.result.collections[*]"
+        id: $.name
+        title: $.name
+
+  # Per-collection channels: widget params { collection: <name> }
+  health:collection:
+    title: Collection state
+    description: "State Qdrant reports for the collection: green is fully indexed, yellow is optimising in the background, red means an error that needs attention."
+    params: { type: object, required: [collection], properties: { collection: { type: string, title: Collection name } } }
+    refresh: 1m
+    minRefresh: 15s
+    request: { method: GET, path: "/collections/{{params.collection}}" }
+    map:
+      status:
+        $path: $.result.status
+        $cases: { green: ok, yellow: warn, grey: warn, red: bad }
+        $default: unknown
+      message: $.result.status
+      latencyMs: $latencyMs
+
+  stat:points:
+    title: Points
+    description: "Number of points (stored vectors with their payload) in the collection."
+    params: { type: object, required: [collection], properties: { collection: { type: string, title: Collection name } } }
+    refresh: 1m
+    minRefresh: 15s
+    history: true
+    request: { method: GET, path: "/collections/{{params.collection}}" }
+    map:
+      value: $.result.points_count
+      unit: count
+      label: Points
+
+  stat:indexed-vectors:
+    title: Indexed vectors
+    description: "Vectors already placed in the search index. Much lower than the number of points means indexing is still catching up."
+    params: { type: object, required: [collection], properties: { collection: { type: string, title: Collection name } } }
+    refresh: 1m
+    minRefresh: 15s
+    history: true
+    request: { method: GET, path: "/collections/{{params.collection}}" }
+    map:
+      value: $.result.indexed_vectors_count
+      unit: count
+      label: Indexed vectors

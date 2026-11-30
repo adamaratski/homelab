@@ -1,0 +1,32 @@
+# Sand — a warm light theme: beige page, cream cards, violet accent.
+# Token groups: surfaces (bg, card, inset, chip), lines, text (tx, tx2, mu),
+# accent, data palette (d1–d4) and status colours with their tinted backgrounds.
+name: Sand
+mode: light
+tokens:
+  bg: "#EDE8DF"
+  card: "#F5F1EA"
+  inset: "#E9E3D9"
+  line: "#DDD6CA"
+  line2: "#E6E0D5"
+  chip: "#E4DDD1"
+  line3: "#C7BEB0"
+  tx: "#2B2622"
+  tx2: "#574F46"
+  mu: "#70675C"
+  accent: "#7446D8"
+  onaccent: "#FFFFFF"
+  d1: "#7446D8"
+  d2: "#1F8478"
+  d3: "#C2691A"
+  d4: "#2B66C9"
+  ok: "#23794A"
+  warn: "#A35F00"
+  bad: "#BC3A2C"
+  okbg: "#D6E9DB"
+  oktx: "#1C5636"
+  warnbg: "#F2E0BE"
+  warntx: "#6B4100"
+  badbg: "#F2D3CD"
+  badtx: "#7C2219"
+  okdim: "#9CCBAB"

@@ -1,0 +1,9 @@
+# Paperless-ngx: document counts and breakdowns.
+adapter: paperless-ngx
+title: Paperless-ngx
+icon: file
+group: Media
+link: http://192.168.1.10:8000
+config:
+  url: http://192.168.1.10:8000
+  token: ${TOKEN}           # set in .env next to this file
