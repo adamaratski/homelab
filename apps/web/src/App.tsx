@@ -40,6 +40,7 @@ function applyTheme(theme: Theme | undefined): void {
   const root = document.documentElement;
   for (const [token, color] of Object.entries(theme.tokens)) root.style.setProperty(`--${token}`, color);
   root.style.colorScheme = theme.mode;
+  root.dataset.mode = theme.mode;
 }
 
 interface Route {

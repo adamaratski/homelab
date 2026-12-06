@@ -503,3 +503,13 @@ button.summary-cell { flex-direction: row; align-items: center; justify-content:
 .tree-fold:hover { background: var(--chip); color: var(--tx); }
 .tree-fold svg { color: var(--mu); flex: 0 0 auto; }
 .tree-fold-count { margin-left: 4px; font-family: var(--mono); font-weight: 500; letter-spacing: 0; color: var(--mu); }
+
+/* Dragging: the cell the tile will snap into, under everything else */
+.edit-ghost { position: relative; z-index: 0; pointer-events: none; border-radius: 14px; border: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--accent) 9%, transparent); transition: none; }
+.grid.dragging { user-select: none; cursor: grabbing; }
+.grid.dragging .edit-slot.active { will-change: transform; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.32); }
+.grid.dragging .edit-slot:not(.active):hover { outline: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); }
+.grid.dragging .edit-slot:not(.active) .edit-remove, .grid.dragging .edit-slot:not(.active) .edit-handle { visibility: hidden; }
+.edit-slot.active { opacity: 1; }
+.edit-slot.active.moving .edit-size { opacity: 0; }
+:root[data-mode='light'] .grid.dragging .edit-slot.active { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16); }
